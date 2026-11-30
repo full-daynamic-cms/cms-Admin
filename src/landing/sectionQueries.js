@@ -32,6 +32,23 @@ export function useAdminSections() {
   });
 }
 
+/**
+ * Fetch a single section by id via GET /api/admin/section?id=...
+ */
+export function useAdminSectionDetail(id) {
+  return useQuery({
+    queryKey: adminSectionKeys.detail(id),
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const response = await newRequest.get(`/api/admin/section?id=${encodeURIComponent(id)}`);
+      const body = assertOk(response, "Could not load this section");
+      const data = body?.data;
+      const record = data?._id || data?.type ? data : Array.isArray(data?.items) ? data.items[0] : data;
+      return record && typeof record === "object" ? record : null;
+    },
+  });
+}
+
 function toFormData(payload) {
   if (payload instanceof FormData) return payload;
   const body = new FormData();

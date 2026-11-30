@@ -22,6 +22,8 @@ const FIELD_ICONS = {
   value: BarChart3,
   icon: LayoutList,
   message: AlignLeft,
+  buttonText: Link2,
+  buttonLink: Link2,
 };
 
 function FieldIcon({ fieldKey, size = 15 }) {
@@ -173,7 +175,7 @@ export function AdminAddSectionPage() {
       body.append("settings[itemFields]", serializeItemFields(section.itemFields));
     }
     if (content.file instanceof File && content.file.size > 0) {
-      body.append("content[image]", content.file, content.file.name);
+      body.append("image", content.file, content.file.name);
     }
     rawItems.forEach((item, index) => {
       for (const field of itemFields) {

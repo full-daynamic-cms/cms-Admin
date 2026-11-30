@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { isSectionSlug } from "@/landing/sections";
 import { LandingSectionPage } from "@/pages/LandingSectionPage";
 import { AdminAddSectionPage } from "@/pages/AdminAddSectionPage";
+import { AdminEditSectionPage } from "@/pages/AdminEditSectionPage";
 import { PagesPage } from "@/pages/PagesPage";
 import { PageFormPage } from "@/pages/PageFormPage";
 import { SectionsPage } from "@/pages/SectionsPage";
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="pages/new" element={<PageFormPage />} />
           <Route path="pages/:pageId/edit" element={<PageFormPage />} />
           <Route path="sections" element={<SectionsPage />} />
+          <Route path="sections/:sectionId/edit" element={<AdminEditSectionPage />} />
           <Route path="sections/add" element={<AdminAddSectionPage />} />
           {/* <Route path="header/edit" element={<LandingSectionPage sectionKey="header" mode="edit" />} /> */}
           {/* <Route path="projects/edit" element={<LandingSectionPage sectionKey="projects" mode="edit" />} /> */}

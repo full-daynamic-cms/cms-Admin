@@ -100,11 +100,22 @@ function adminToLanding(record) {
 // Convert a landing-page save body (JSON object or FormData) into admin shape
 function toAdminPayload(sectionKey, body, existing) {
   let source = body;
+  const files = {};
+  const itemFiles = {};
   if (body instanceof FormData) {
     source = {};
     const itemLists = {};
     body.forEach((value, key) => {
-      if (value instanceof File) return;
+      if (value instanceof File) {
+        const itemMatch = key.match(/^items\[(\d+)\]\[(.+)\]$/);
+        if (itemMatch) {
+          const [, index, field] = itemMatch;
+          (itemFiles[index] ??= {})[field] = value;
+        } else {
+          files[key] = value;
+        }
+        return;
+      }
       const itemMatch = key.match(/^items\[(\d+)\]\[(.+)\]$/);
       if (itemMatch) {
         const [, index, field] = itemMatch;
@@ -131,7 +142,7 @@ function toAdminPayload(sectionKey, body, existing) {
     title: source.title ?? "",
     subtitle: source.subtitle ?? "",
     description: source.description ?? "",
-    image: source.image ?? "",
+    image: "",
     button: {
       text: source.button?.text ?? "",
       link: source.button?.link ?? "",
@@ -149,7 +160,40 @@ function toAdminPayload(sectionKey, body, existing) {
   if (id) payload.id = id;
   if (Array.isArray(source.items) && source.items.length) payload.items = source.items;
   if (source.settings && typeof source.settings === "object") payload.settings = source.settings;
-  return payload;
+
+  const hasFiles = Object.keys(files).length > 0 || Object.keys(itemFiles).length > 0;
+  if (!hasFiles) return payload;
+
+  const out = new FormData();
+  out.append("name", payload.name);
+  out.append("type", payload.type);
+  out.append("order", String(payload.order));
+  out.append("status", payload.status);
+  if (payload.id) out.append("id", payload.id);
+  out.append("content", JSON.stringify(content));
+  const items = Array.isArray(payload.items) ? payload.items : [];
+  for (const [index, itemFileFields] of Object.entries(itemFiles)) {
+    const item = items[Number(index)];
+    if (item && typeof item === "object") {
+      for (const field of Object.keys(itemFileFields)) item[field] = "";
+    }
+  }
+  if (items.length) out.append("items", JSON.stringify(items));
+  if (source.settings && typeof source.settings === "object") {
+    for (const [key, value] of Object.entries(source.settings)) {
+      out.append(`settings[${key}]`, value ?? "");
+    }
+  }
+  for (const [key, file] of Object.entries(files)) {
+    if (key === "logo") out.append("settings[logo]", file, file.name);
+    else out.append(key, file, file.name);
+  }
+  for (const [index, fields] of Object.entries(itemFiles)) {
+    for (const [field, file] of Object.entries(fields)) {
+      out.append(`items[${index}][${field}]`, file, file.name);
+    }
+  }
+  return out;
 }
 
 export function useLandingSections() {

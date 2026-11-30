@@ -145,6 +145,105 @@ export const landingSections = [
       { key: "link", label: "Link" },
     ],
   },
+  {
+    key: "features",
+    name: "Features",
+    order: 11,
+    path: "/features",
+    scalars: ["title", "subtitle", "description"],
+    itemFields: [
+      { key: "icon", label: "Icon" },
+      { key: "title", label: "Title" },
+      { key: "description", label: "Description", type: "area" },
+    ],
+  },
+  {
+    key: "statistics",
+    name: "Statistics",
+    order: 12,
+    path: "/statistics",
+    scalars: ["title", "description"],
+    itemFields: [
+      { key: "number", label: "Number" },
+      { key: "title", label: "Title" },
+      { key: "description", label: "Description", type: "area" },
+    ],
+  },
+  {
+    key: "team",
+    name: "Team",
+    order: 13,
+    path: "/team",
+    scalars: ["title", "description"],
+    itemFields: [
+      { key: "name", label: "Name" },
+      { key: "position", label: "Position" },
+      { key: "description", label: "Description", type: "area" },
+      { key: "image", label: "Image", type: "file" },
+    ],
+  },
+  {
+    key: "gallery",
+    name: "Gallery",
+    order: 14,
+    path: "/gallery",
+    scalars: ["title", "description"],
+    itemFields: [
+      { key: "title", label: "Title" },
+      { key: "category", label: "Category" },
+      { key: "image", label: "Image", type: "file" },
+    ],
+  },
+  {
+    key: "pricing",
+    name: "Pricing",
+    order: 15,
+    path: "/pricing",
+    scalars: ["title", "description"],
+    itemFields: [
+      { key: "name", label: "Name" },
+      { key: "price", label: "Price" },
+      { key: "description", label: "Description", type: "area" },
+      { key: "link", label: "Link" },
+    ],
+  },
+  {
+    key: "faq",
+    name: "FAQ",
+    order: 16,
+    path: "/faq",
+    scalars: ["title", "description"],
+    itemFields: [
+      { key: "question", label: "Question" },
+      { key: "answer", label: "Answer", type: "area" },
+    ],
+  },
+  {
+    key: "partners",
+    name: "Partners",
+    order: 17,
+    path: "/partners",
+    scalars: ["title", "description"],
+    itemFields: [
+      { key: "name", label: "Name" },
+      { key: "link", label: "Link" },
+      { key: "image", label: "Image", type: "file" },
+    ],
+  },
+  {
+    key: "blog",
+    name: "Blog",
+    order: 18,
+    path: "/blog",
+    scalars: ["title", "description"],
+    itemFields: [
+      { key: "title", label: "Title" },
+      { key: "category", label: "Category" },
+      { key: "description", label: "Description", type: "area" },
+      { key: "link", label: "Link" },
+      { key: "image", label: "Image", type: "file" },
+    ],
+  },
 ];
 
 export const ITEM_FIELD_TYPES = [
@@ -159,6 +258,13 @@ export const ITEM_FIELD_TYPES = [
   { key: "value", label: "Value" },
   { key: "icon", label: "Icon" },
   { key: "message", label: "Message", type: "area" },
+  { key: "question", label: "Question" },
+  { key: "answer", label: "Answer", type: "area" },
+  { key: "price", label: "Price" },
+  { key: "position", label: "Position" },
+  { key: "company", label: "Company" },
+  { key: "buttonText", label: "Button text" },
+  { key: "buttonLink", label: "Button link" },
 ];
 
 const ITEM_FIELD_STORE = "northline-section-item-fields";

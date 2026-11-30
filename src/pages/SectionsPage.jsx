@@ -53,6 +53,11 @@ export function SectionsPage() {
   }
 
   function onEdit(sec) {
+    const id = sec._id || sec.id;
+    if (id) {
+      navigate(`/sections/${id}/edit`);
+      return;
+    }
     const key = sec.sectionKey || sec.type || sec.name;
     if (key) navigate(`/${String(key).toLowerCase()}`);
   }
