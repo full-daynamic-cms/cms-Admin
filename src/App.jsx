@@ -8,6 +8,8 @@ import { AdminEditSectionPage } from "@/pages/AdminEditSectionPage";
 import { PagesPage } from "@/pages/PagesPage";
 import { PageFormPage } from "@/pages/PageFormPage";
 import { SectionsPage } from "@/pages/SectionsPage";
+import { LanguagesPage } from "@/pages/LanguagesPage";
+import { LanguageFormPage } from "@/pages/LanguageFormPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { useOffice } from "@/office";
@@ -45,6 +47,9 @@ export default function App() {
           <Route path="sections" element={<SectionsPage />} />
           <Route path="sections/:sectionId/edit" element={<AdminEditSectionPage />} />
           <Route path="sections/add" element={<AdminAddSectionPage />} />
+          <Route path="languages" element={<LanguagesPage />} />
+          <Route path="languages/new" element={<LanguageFormPage />} />
+          <Route path="languages/:languageId/edit" element={<LanguageFormPage />} />
           {/* <Route path="header/edit" element={<LandingSectionPage sectionKey="header" mode="edit" />} /> */}
           {/* <Route path="projects/edit" element={<LandingSectionPage sectionKey="projects" mode="edit" />} /> */}
           <Route path=":sectionKey" element={<SectionRoute />} />

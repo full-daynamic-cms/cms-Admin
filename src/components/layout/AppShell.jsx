@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Button, Modal } from "@heroui/react";
 import { motion } from "framer-motion";
-import { Globe, Layers, LogOut, Moon, Sun } from "lucide-react";
+import { Globe, Languages, Layers, LogOut, Moon, Sun } from "lucide-react";
 import { getTheme, toggleTheme } from "@/theme";
 import { useOffice } from "@/office";
 
@@ -91,6 +91,13 @@ export function AppShell() {
               className={`cursor-pointer ${segBase} ${pathname === "/sections" || pathname.startsWith("/sections/") ? segActive : segInactive}`}
             >
               <Layers size={14} /> Sections
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/languages")}
+              className={`cursor-pointer ${segBase} ${pathname === "/languages" || pathname.startsWith("/languages/") ? segActive : segInactive}`}
+            >
+              <Languages size={14} /> Languages
             </button>
           </nav>
 
