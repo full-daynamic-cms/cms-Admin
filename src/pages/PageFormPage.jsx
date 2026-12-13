@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Layers,
   Save,
+  Search,
   Sparkles,
 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -44,9 +45,19 @@ export function PageFormPage() {
   const [pageType, setPageType] = useState("home");
   const [status, setStatus] = useState("published");
   const [selectedSections, setSelectedSections] = useState([]);
+  const [sectionSearch, setSectionSearch] = useState("");
   const [seoOpen, setSeoOpen] = useState(false);
   const [seo, setSeo] = useState({ metaTitle: "", metaDescription: "", keywords: "" });
   const [hydrated, setHydrated] = useState(false);
+
+  const sectionQuery = sectionSearch.trim().toLowerCase();
+  const filteredSections = sectionQuery
+    ? availableSections.filter((sec) =>
+        [sec.name, sec.sectionName, sec.type, sec.sectionKey, sec.content?.title, sec.content?.subtitle]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(sectionQuery)),
+      )
+    : availableSections;
 
   useEffect(() => {
     if (hydrated) return;
@@ -244,13 +255,31 @@ export function PageFormPage() {
               </span>
             </div>
 
+            {availableSections.length > 0 && (
+              <div className="relative mt-3">
+                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+                <input
+                  type="text"
+                  value={sectionSearch}
+                  onChange={(e) => setSectionSearch(e.target.value)}
+                  placeholder="Search sections by name, type, or title…"
+                  className="w-full rounded-xl border border-white/70 bg-white/70 py-2 pl-9 pr-3 text-xs text-ink placeholder:text-stone-400 shadow-2xs outline-none transition focus:border-amber-400/70 focus:bg-white focus:ring-1 focus:ring-amber-400/50"
+                />
+              </div>
+            )}
+
             {availableSections.length === 0 ? (
               <p className="mt-4 text-xs text-stone-500 py-3 text-center">
                 No landing sections found. Create sections in the Section Builder first.
               </p>
             ) : (
               <div className="mt-4 flex flex-col gap-2 max-h-80 overflow-y-auto pr-1">
-                {availableSections.map((sec) => {
+                {filteredSections.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-stone-500">
+                    No sections match &ldquo;{sectionSearch}&rdquo;.
+                  </p>
+                ) : null}
+                {filteredSections.map((sec) => {
                   const sectionId = sec._id || sec.id || sec.sectionKey;
                   const selectedIndex = selectedSections.findIndex((s) => s.section === sectionId);
                   const isSelected = selectedIndex !== -1;
