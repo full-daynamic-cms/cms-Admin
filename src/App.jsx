@@ -13,6 +13,7 @@ import { LanguageFormPage } from "@/pages/LanguageFormPage";
 import { TranslationsPage } from "@/pages/TranslationsPage";
 import { TranslationFormPage } from "@/pages/TranslationFormPage";
 import { ContactsPage } from "@/pages/ContactsPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { useOffice } from "@/office";
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="translations/new" element={<TranslationFormPage />} />
           <Route path="translations/:translationId/edit" element={<TranslationFormPage />} />
           <Route path="contacts" element={<ContactsPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           {/* <Route path="header/edit" element={<LandingSectionPage sectionKey="header" mode="edit" />} /> */}
           {/* <Route path="projects/edit" element={<LandingSectionPage sectionKey="projects" mode="edit" />} /> */}
           <Route path=":sectionKey" element={<SectionRoute />} />
