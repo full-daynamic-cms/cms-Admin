@@ -27,6 +27,41 @@ function languageLabel(lang) {
   return lang?.name || lang?.label || languageCode(lang);
 }
 
+// API may return social link fields as per-language objects like { en: "facebook" }
+// or use different key names — coerce everything to plain strings.
+function toText(value, preferredLang = "en") {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (typeof value === "object") {
+    if (preferredLang && typeof value[preferredLang] === "string") return value[preferredLang];
+    if (typeof value.en === "string") return value.en;
+    const first = Object.values(value).find((v) => typeof v === "string");
+    return first ?? "";
+  }
+  return "";
+}
+
+function normalizeSocialLinks(links) {
+  if (!Array.isArray(links)) {
+    // Some APIs return an object map like { facebook: "https://…" }
+    if (links && typeof links === "object") {
+      return Object.entries(links).map(([platform, url]) => ({
+        platform,
+        url: toText(url),
+      }));
+    }
+    return [];
+  }
+  return links.map((link) => {
+    if (typeof link === "string") return { platform: "", url: link };
+    if (!link || typeof link !== "object") return { platform: "", url: "" };
+    return {
+      platform: toText(link.platform ?? link.name ?? link.label ?? link.network),
+      url: toText(link.url ?? link.href ?? link.link),
+    };
+  });
+}
+
 export function SettingsPage() {
   const settingsQuery = useAdminSettings();
   const languagesQuery = useAdminLanguages();
@@ -66,7 +101,7 @@ export function SettingsPage() {
         phone: settings.contact?.phone || "",
         address: settings.contact?.address || "",
       });
-      setSocialLinks(Array.isArray(settings.socialLinks) ? settings.socialLinks : []);
+      setSocialLinks(normalizeSocialLinks(settings.socialLinks));
       setHeaderRaw(settings.header ? JSON.stringify(settings.header, null, 2) : "{}");
       setFooterRaw(settings.footer ? JSON.stringify(settings.footer, null, 2) : "{}");
     }
@@ -131,8 +166,8 @@ export function SettingsPage() {
         address: contact.address.trim(),
       },
       socialLinks: socialLinks
-        .filter((l) => l.platform?.trim() || l.url?.trim())
-        .map((l) => ({ platform: l.platform?.trim() || "", url: l.url?.trim() || "" })),
+        .map((l) => ({ platform: toText(l.platform).trim(), url: toText(l.url).trim() }))
+        .filter((l) => l.platform || l.url),
       header: JSON.parse(headerRaw),
       footer: JSON.parse(footerRaw),
     };
@@ -341,18 +376,20 @@ export function SettingsPage() {
               <div className="flex flex-col gap-2.5">
                 {socialLinks.map((link, index) => (
                   <div key={index} className="flex items-center gap-2">
-                    <Input
-                      value={link.platform || ""}
+                    <TextField
+                      value={toText(link.platform)}
                       onChange={(v) => updateSocialLink(index, "platform", v)}
-                      placeholder="Platform (e.g. facebook)"
                       className="flex-1"
-                    />
-                    <Input
-                      value={link.url || ""}
+                    >
+                      <Input placeholder="Platform (e.g. facebook)" />
+                    </TextField>
+                    <TextField
+                      value={toText(link.url)}
                       onChange={(v) => updateSocialLink(index, "url", v)}
-                      placeholder="https://…"
                       className="flex-2"
-                    />
+                    >
+                      <Input placeholder="https://…" />
+                    </TextField>
                     <Button
                       type="button"
                       isIconOnly
