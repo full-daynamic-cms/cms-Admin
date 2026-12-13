@@ -114,8 +114,8 @@ function EntityCard({ item, languageCode, entityType, saveMutation, bulkMutation
         action: "bulk",
         kind: "dynamic",
         languageCode,
-        entityType,
         items: dirtyFields.map((f) => ({
+          entityType,
           entityId: item.entityId,
           field: f.field,
           value: (values[f.field] || "").trim(),
