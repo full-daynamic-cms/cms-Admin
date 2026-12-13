@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Button, Modal } from "@heroui/react";
 import { motion } from "framer-motion";
-import { Globe, Languages, Layers, LogOut, Moon, Sun, Type } from "lucide-react";
+import { Globe, Languages, Layers, LogOut, Mail, Moon, Sun, Type } from "lucide-react";
 import { getTheme, toggleTheme } from "@/theme";
 import { useOffice } from "@/office";
 
@@ -105,6 +105,13 @@ export function AppShell() {
               className={`cursor-pointer ${segBase} ${pathname === "/translations" || pathname.startsWith("/translations/") ? segActive : segInactive}`}
             >
               <Type size={14} /> Translations
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/contacts")}
+              className={`cursor-pointer ${segBase} ${pathname === "/contacts" || pathname.startsWith("/contacts/") ? segActive : segInactive}`}
+            >
+              <Mail size={14} /> Contacts
             </button>
           </nav>
 
