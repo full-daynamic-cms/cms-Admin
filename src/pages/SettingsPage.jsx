@@ -160,7 +160,7 @@ export function SettingsPage() {
       <PageHeader
         kicker="Management"
         title="Settings"
-        description="Configure global website settings — branding, languages, maintenance mode, contact info, social links, and SEO defaults."
+        description="Configure global website settings — branding, languages, maintenance mode, contact info, and social links."
       />
 
       {settingsQuery.isLoading ? (
