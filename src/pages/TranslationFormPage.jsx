@@ -9,31 +9,17 @@ import { useAdminLanguages } from "@/landing/languageQueries";
 import { useAdminPages } from "@/landing/pageQueries";
 import { useAdminSections } from "@/landing/sectionQueries";
 
+const KINDS = [
+  { id: "dictionary", label: "Dictionary — one key, all languages" },
+  { id: "static", label: "Static — one language, one key" },
+  { id: "dynamic", label: "Dynamic — page / section field" },
+];
+
 const ENTITY_TYPES = [
   { id: "Page", label: "Page" },
   { id: "Section", label: "Section" },
   { id: "WebsiteSettings", label: "Website Settings" },
 ];
-
-const KINDS = [
-  { id: "dictionary", label: "Dictionary" },
-  { id: "static", label: "Static" },
-  { id: "dynamic", label: "Dynamic" },
-];
-
-const MODES = [
-  { id: "upsert", label: "Upsert (create or update)" },
-  { id: "create", label: "Create only" },
-];
-
-// API key pattern: /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/
-function slugify(value) {
-  return String(value ?? "")
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-}
 
 export function TranslationFormPage() {
   const { translationId } = useParams();
@@ -52,78 +38,133 @@ export function TranslationFormPage() {
     ? translations.find((row) => String(row._id || row.id) === String(translationId)) ?? null
     : null;
 
-  const [languageCode, setLanguageCode] = useState("");
-  const [entityType, setEntityType] = useState("Section");
-  const [entityId, setEntityId] = useState("");
-  const [field, setField] = useState("");
-  const [key, setKey] = useState("");
-  const [value, setValue] = useState("");
   const [kind, setKind] = useState("dictionary");
+  const [key, setKey] = useState("");
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
-  const [mode, setMode] = useState("upsert");
+  // dictionary: { langCode: text }
+  const [dictValues, setDictValues] = useState({});
+  // static + dynamic
+  const [languageCode, setLanguageCode] = useState("");
+  const [value, setValue] = useState("");
+  // dynamic only
+  const [entityType, setEntityType] = useState("Page");
+  const [entityId, setEntityId] = useState("");
+  const [field, setField] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+
+  const defaultLangCode = languages.find((l) => l.isDefault)?.code || "en";
+  // Dynamic translations are not allowed for the default language
+  const dynamicLanguages = languages.filter((l) => l.code && l.code !== defaultLangCode);
 
   useEffect(() => {
     if (hydrated) return;
     if (isEdit && translationsQuery.isLoading) return;
     if (isEdit && !translation) return;
     if (translation) {
-      const langs =
-        translation.translations && typeof translation.translations === "object"
-          ? Object.keys(translation.translations)
-          : [];
-      const firstLang = langs[0] || "";
-      setLanguageCode(firstLang);
-      setEntityType(translation.entityType || "Section");
-      setEntityId(translation.entityId || "");
-      setField(translation.field || "");
+      const rowKind =
+        translation.kind ||
+        (translation.translations && typeof translation.translations === "object"
+          ? "dictionary"
+          : translation.languageCode
+            ? "static"
+            : "dictionary");
+      setKind(rowKind);
       setKey(translation.key || translation.field || "");
-      setValue(firstLang ? String(translation.translations[firstLang] ?? "") : "");
-      setKind(translation.kind || "dictionary");
       setCategory(translation.category || "");
       setDescription(translation.description || "");
-      setMode(translation.mode || "upsert");
+      if (rowKind === "dictionary") {
+        setDictValues(
+          translation.translations && typeof translation.translations === "object"
+            ? { ...translation.translations }
+            : {},
+        );
+      } else {
+        setLanguageCode(translation.languageCode || "");
+        setValue(translation.value != null ? String(translation.value) : "");
+        setEntityType(translation.entityType || "Page");
+        setEntityId(translation.entityId || "");
+        setField(translation.field || "");
+      }
     }
     setHydrated(true);
   }, [translation, isEdit, translationsQuery.isLoading, hydrated]);
 
-  // On edit, load the value for whichever language is selected
+  // Make sure every language has an input for dictionary translations
   useEffect(() => {
-    if (!isEdit || !translation?.translations || typeof translation.translations !== "object") return;
-    if (!languageCode) return;
-    const existing = translation.translations[languageCode];
-    if (existing != null) setValue(String(existing));
-  }, [languageCode, isEdit, translation]);
+    if (!hydrated || kind !== "dictionary" || languages.length === 0) return;
+    setDictValues((cur) => {
+      const next = { ...cur };
+      let changed = false;
+      for (const lang of languages) {
+        const code = lang.code || lang._id || lang.id;
+        if (code && !(code in next)) {
+          next[code] = "";
+          changed = true;
+        }
+      }
+      return changed ? next : cur;
+    });
+  }, [kind, languages, hydrated]);
 
   async function onSubmit(event) {
     event.preventDefault();
-    if (!languageCode || !field.trim() || !value.trim()) {
-      toast.error("Please fill in Language, Field, and Value");
+    const trimmedKey = key.trim();
+    if (!trimmedKey) {
+      toast.error("Key is required");
       return;
     }
 
     setFieldErrors({});
-    // API schema: key must match /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/,
-    // translations is required ({ langCode: text }), and
-    // languageCode/value/entityType/entityId/field/mode are not allowed
-    // at the top level.
-    const composedKey = key.trim()
-      ? slugify(key)
-      : [entityType, entityId.trim(), field.trim()].filter(Boolean).map(slugify).join(".");
-    const payload = {
-      key: composedKey,
-      kind,
-      category: category.trim(),
-      description: description.trim(),
-      translations: {
-        ...(isEdit && translation?.translations && typeof translation.translations === "object"
-          ? translation.translations
-          : {}),
-        [languageCode]: value.trim(),
-      },
-    };
+    let payload;
+
+    if (kind === "dictionary") {
+      // { key, translations: { lang: text }, category, description, status }
+      const translations = {};
+      for (const [code, val] of Object.entries(dictValues)) {
+        if (val != null && String(val).trim()) translations[code] = String(val).trim();
+      }
+      if (Object.keys(translations).length === 0) {
+        toast.error("Enter a translation for at least one language");
+        return;
+      }
+      payload = {
+        key: trimmedKey,
+        translations,
+        category: category.trim(),
+        description: description.trim(),
+        status: "active",
+      };
+    } else if (kind === "static") {
+      // { kind: "static", languageCode, key, value, category, status }
+      if (!languageCode || !value.trim()) {
+        toast.error("Please fill in Language and Value");
+        return;
+      }
+      payload = {
+        kind: "static",
+        languageCode,
+        key: trimmedKey,
+        value: value.trim(),
+        category: category.trim(),
+        status: "active",
+      };
+    } else {
+      // { kind: "dynamic", languageCode, entityType, entityId, field, value }
+      if (!languageCode || !entityId.trim() || !field.trim() || !value.trim()) {
+        toast.error("Please fill in Language, Entity, Field, and Value");
+        return;
+      }
+      payload = {
+        kind: "dynamic",
+        languageCode,
+        entityType,
+        entityId: entityId.trim(),
+        field: field.trim(),
+        value: value.trim(),
+      };
+    }
 
     if (isEdit && translation) {
       payload.id = translation._id || translation.id;
@@ -155,7 +196,7 @@ export function TranslationFormPage() {
       <PageHeader
         kicker="Management"
         title={isEdit ? "Edit translation" : "Add translation"}
-        description="Map a field to a language for a page, section, or website setting."
+        description="Create dictionary, static, or dynamic translation records for pages, sections, and website settings."
         action={
           <Button
             variant="outline"
@@ -176,125 +217,6 @@ export function TranslationFormPage() {
           <section className="glass-card rounded-2xl p-5 md:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
             <h2 className="font-serif text-2xl text-ink">Translation details</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-stone-700 mb-1.5">Language</label>
-                <Select
-                  className="w-full"
-                  placeholder="Select language"
-                  selectedKey={languageCode || null}
-                  onSelectionChange={(k) => k != null && setLanguageCode(String(k))}
-                >
-                  <Select.Trigger className="glass-panel border-white/60">
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover className="glass-modal">
-                    <ListBox>
-                      {languages.map((lang) => (
-                        <ListBox.Item
-                          key={lang.code || lang._id || lang.id}
-                          id={lang.code || lang._id || lang.id}
-                          textValue={lang.name || lang.code}
-                          className="hover:bg-white/60 rounded-lg"
-                        >
-                          {lang.name || lang.code} ({lang.code})
-                        </ListBox.Item>
-                      ))}
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
-                {fieldErrors.languageCode && <p className="mt-1 text-xs text-rose-600">{fieldErrors.languageCode}</p>}
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-stone-700 mb-1.5">Entity Type</label>
-                <Select
-                  className="w-full"
-                  selectedKey={entityType}
-                  onSelectionChange={(k) => k != null && setEntityType(String(k))}
-                >
-                  <Select.Trigger className="glass-panel border-white/60">
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover className="glass-modal">
-                    <ListBox>
-                      {ENTITY_TYPES.map((t) => (
-                        <ListBox.Item key={t.id} id={t.id} textValue={t.label} className="hover:bg-white/60 rounded-lg">
-                          {t.label}
-                        </ListBox.Item>
-                      ))}
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
-              </div>
-
-              {entityType === "Page" ? (
-                <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1.5">Page</label>
-                  <Select
-                    className="w-full"
-                    placeholder="Select a page"
-                    selectedKey={entityId || null}
-                    onSelectionChange={(k) => k != null && setEntityId(String(k))}
-                  >
-                    <Select.Trigger className="glass-panel border-white/60">
-                      <Select.Value />
-                      <Select.Indicator />
-                    </Select.Trigger>
-                    <Select.Popover className="glass-modal">
-                      <ListBox>
-                        {pages.map((page) => {
-                          const id = page._id || page.id;
-                          return (
-                            <ListBox.Item key={id} id={id} textValue={page.title || page.slug || id} className="hover:bg-white/60 rounded-lg">
-                              {page.title || page.slug || id}
-                              {page.slug ? ` (/${page.slug})` : ""}
-                            </ListBox.Item>
-                          );
-                        })}
-                      </ListBox>
-                    </Select.Popover>
-                  </Select>
-                  {fieldErrors.entityId && <p className="mt-1 text-xs text-rose-600">{fieldErrors.entityId}</p>}
-                </div>
-              ) : entityType === "Section" ? (
-                <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1.5">Section</label>
-                  <Select
-                    className="w-full"
-                    placeholder="Select a section"
-                    selectedKey={entityId || null}
-                    onSelectionChange={(k) => k != null && setEntityId(String(k))}
-                  >
-                    <Select.Trigger className="glass-panel border-white/60">
-                      <Select.Value />
-                      <Select.Indicator />
-                    </Select.Trigger>
-                    <Select.Popover className="glass-modal">
-                      <ListBox>
-                        {sections.map((section) => {
-                          const id = section._id || section.id;
-                          return (
-                            <ListBox.Item key={id} id={id} textValue={section.name || section.type || id} className="hover:bg-white/60 rounded-lg">
-                              {section.name || section.type || id}
-                              {section.type ? ` (${section.type})` : ""}
-                            </ListBox.Item>
-                          );
-                        })}
-                      </ListBox>
-                    </Select.Popover>
-                  </Select>
-                  {fieldErrors.entityId && <p className="mt-1 text-xs text-rose-600">{fieldErrors.entityId}</p>}
-                </div>
-              ) : (
-                <TextField value={entityId} onChange={setEntityId} isInvalid={Boolean(fieldErrors.entityId)}>
-                  <Label className="text-xs font-medium text-stone-700">Entity ID</Label>
-                  <Input placeholder="e.g. 665f0a2b9c0e4a0012ab34cd" className="font-mono" />
-                  {fieldErrors.entityId && <p className="mt-1 text-xs text-rose-600">{fieldErrors.entityId}</p>}
-                </TextField>
-              )}
-
               <div>
                 <label className="block text-xs font-medium text-stone-700 mb-1.5">Kind</label>
                 <Select
@@ -318,68 +240,253 @@ export function TranslationFormPage() {
                 </Select>
               </div>
 
-              <TextField value={field} onChange={setField} isRequired isInvalid={Boolean(fieldErrors.field)}>
-                <Label className="text-xs font-medium text-stone-700">Field</Label>
-                <Input placeholder="e.g. content.title" className="font-mono" />
-                {fieldErrors.field && <p className="mt-1 text-xs text-rose-600">{fieldErrors.field}</p>}
-              </TextField>
-
-              <TextField value={key} onChange={setKey} isInvalid={Boolean(fieldErrors.key)}>
-                <Label className="text-xs font-medium text-stone-700">Key (optional)</Label>
-                <Input placeholder="e.g. hero_title" className="font-mono" />
+              <TextField value={key} onChange={setKey} isRequired isInvalid={Boolean(fieldErrors.key)}>
+                <Label className="text-xs font-medium text-stone-700">Key</Label>
+                <Input placeholder="e.g. nav.home" className="font-mono" />
                 {fieldErrors.key && <p className="mt-1 text-xs text-rose-600">{fieldErrors.key}</p>}
               </TextField>
 
-              <TextField value={category} onChange={setCategory} isInvalid={Boolean(fieldErrors.category)}>
-                <Label className="text-xs font-medium text-stone-700">Category (optional)</Label>
-                <Input placeholder="e.g. hero, footer, nav" />
-                {fieldErrors.category && <p className="mt-1 text-xs text-rose-600">{fieldErrors.category}</p>}
-              </TextField>
+              {kind === "static" && (
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 mb-1.5">Language</label>
+                  <Select
+                    className="w-full"
+                    placeholder="Select language"
+                    selectedKey={languageCode || null}
+                    onSelectionChange={(k) => k != null && setLanguageCode(String(k))}
+                  >
+                    <Select.Trigger className="glass-panel border-white/60">
+                      <Select.Value />
+                      <Select.Indicator />
+                    </Select.Trigger>
+                    <Select.Popover className="glass-modal">
+                      <ListBox>
+                        {languages.map((lang) => (
+                          <ListBox.Item
+                            key={lang.code || lang._id || lang.id}
+                            id={lang.code || lang._id || lang.id}
+                            textValue={lang.name || lang.code}
+                            className="hover:bg-white/60 rounded-lg"
+                          >
+                            {lang.name || lang.code} ({lang.code})
+                          </ListBox.Item>
+                        ))}
+                      </ListBox>
+                    </Select.Popover>
+                  </Select>
+                  {fieldErrors.languageCode && <p className="mt-1 text-xs text-rose-600">{fieldErrors.languageCode}</p>}
+                </div>
+              )}
 
-              <div>
-                <label className="block text-xs font-medium text-stone-700 mb-1.5">Mode</label>
-                <Select
-                  className="w-full"
-                  selectedKey={mode}
-                  onSelectionChange={(k) => k != null && setMode(String(k))}
-                >
-                  <Select.Trigger className="glass-panel border-white/60">
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover className="glass-modal">
-                    <ListBox>
-                      {MODES.map((m) => (
-                        <ListBox.Item key={m.id} id={m.id} textValue={m.label} className="hover:bg-white/60 rounded-lg">
-                          {m.label}
-                        </ListBox.Item>
-                      ))}
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
+              {kind === "dynamic" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700 mb-1.5">Language</label>
+                    <Select
+                      className="w-full"
+                      placeholder="Select language"
+                      selectedKey={languageCode || null}
+                      onSelectionChange={(k) => k != null && setLanguageCode(String(k))}
+                    >
+                      <Select.Trigger className="glass-panel border-white/60">
+                        <Select.Value />
+                        <Select.Indicator />
+                      </Select.Trigger>
+                      <Select.Popover className="glass-modal">
+                        <ListBox>
+                          {dynamicLanguages.map((lang) => (
+                            <ListBox.Item
+                              key={lang.code}
+                              id={lang.code}
+                              textValue={lang.name || lang.code}
+                              className="hover:bg-white/60 rounded-lg"
+                            >
+                              {lang.name || lang.code} ({lang.code})
+                            </ListBox.Item>
+                          ))}
+                        </ListBox>
+                      </Select.Popover>
+                    </Select>
+                    {dynamicLanguages.length === 0 && (
+                      <p className="mt-1 text-xs text-stone-500">
+                        No non-default languages yet — add one under Languages first.
+                      </p>
+                    )}
+                    {fieldErrors.languageCode && <p className="mt-1 text-xs text-rose-600">{fieldErrors.languageCode}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700 mb-1.5">Entity Type</label>
+                    <Select
+                      className="w-full"
+                      selectedKey={entityType}
+                      onSelectionChange={(k) => {
+                        if (k == null) return;
+                        setEntityType(String(k));
+                        setEntityId("");
+                      }}
+                    >
+                      <Select.Trigger className="glass-panel border-white/60">
+                        <Select.Value />
+                        <Select.Indicator />
+                      </Select.Trigger>
+                      <Select.Popover className="glass-modal">
+                        <ListBox>
+                          {ENTITY_TYPES.map((t) => (
+                            <ListBox.Item key={t.id} id={t.id} textValue={t.label} className="hover:bg-white/60 rounded-lg">
+                              {t.label}
+                            </ListBox.Item>
+                          ))}
+                        </ListBox>
+                      </Select.Popover>
+                    </Select>
+                  </div>
+
+                  {entityType === "Page" ? (
+                    <div>
+                      <label className="block text-xs font-medium text-stone-700 mb-1.5">Page</label>
+                      <Select
+                        className="w-full"
+                        placeholder="Select a page"
+                        selectedKey={entityId || null}
+                        onSelectionChange={(k) => k != null && setEntityId(String(k))}
+                      >
+                        <Select.Trigger className="glass-panel border-white/60">
+                          <Select.Value />
+                          <Select.Indicator />
+                        </Select.Trigger>
+                        <Select.Popover className="glass-modal">
+                          <ListBox>
+                            {pages.map((page) => {
+                              const id = page._id || page.id;
+                              return (
+                                <ListBox.Item key={id} id={id} textValue={page.title || page.slug || id} className="hover:bg-white/60 rounded-lg">
+                                  {page.title || page.slug || id}
+                                  {page.slug ? ` (/${page.slug})` : ""}
+                                </ListBox.Item>
+                              );
+                            })}
+                          </ListBox>
+                        </Select.Popover>
+                      </Select>
+                      {fieldErrors.entityId && <p className="mt-1 text-xs text-rose-600">{fieldErrors.entityId}</p>}
+                    </div>
+                  ) : entityType === "Section" ? (
+                    <div>
+                      <label className="block text-xs font-medium text-stone-700 mb-1.5">Section</label>
+                      <Select
+                        className="w-full"
+                        placeholder="Select a section"
+                        selectedKey={entityId || null}
+                        onSelectionChange={(k) => k != null && setEntityId(String(k))}
+                      >
+                        <Select.Trigger className="glass-panel border-white/60">
+                          <Select.Value />
+                          <Select.Indicator />
+                        </Select.Trigger>
+                        <Select.Popover className="glass-modal">
+                          <ListBox>
+                            {sections.map((section) => {
+                              const id = section._id || section.id;
+                              return (
+                                <ListBox.Item key={id} id={id} textValue={section.name || section.type || id} className="hover:bg-white/60 rounded-lg">
+                                  {section.name || section.type || id}
+                                  {section.type ? ` (${section.type})` : ""}
+                                </ListBox.Item>
+                              );
+                            })}
+                          </ListBox>
+                        </Select.Popover>
+                      </Select>
+                      {fieldErrors.entityId && <p className="mt-1 text-xs text-rose-600">{fieldErrors.entityId}</p>}
+                    </div>
+                  ) : (
+                    <TextField value={entityId} onChange={setEntityId} isInvalid={Boolean(fieldErrors.entityId)}>
+                      <Label className="text-xs font-medium text-stone-700">Entity ID</Label>
+                      <Input placeholder="Website settings ID" className="font-mono" />
+                      {fieldErrors.entityId && <p className="mt-1 text-xs text-rose-600">{fieldErrors.entityId}</p>}
+                    </TextField>
+                  )}
+
+                  <TextField value={field} onChange={setField} isRequired isInvalid={Boolean(fieldErrors.field)}>
+                    <Label className="text-xs font-medium text-stone-700">Field</Label>
+                    <Input placeholder="e.g. title, content.title" className="font-mono" />
+                    {fieldErrors.field && <p className="mt-1 text-xs text-rose-600">{fieldErrors.field}</p>}
+                  </TextField>
+                </>
+              )}
+
+              {(kind === "dictionary" || kind === "static") && (
+                <TextField value={category} onChange={setCategory} isInvalid={Boolean(fieldErrors.category)}>
+                  <Label className="text-xs font-medium text-stone-700">Category (optional)</Label>
+                  <Input placeholder="e.g. hero, footer, nav" />
+                  {fieldErrors.category && <p className="mt-1 text-xs text-rose-600">{fieldErrors.category}</p>}
+                </TextField>
+              )}
+            </div>
+
+            {kind === "dictionary" && (
+              <div className="mt-4">
+                <p className="mb-3 text-xs text-stone-500">
+                  One key shared by every language. Empty languages fall back to the default.
+                </p>
+                {languages.length === 0 ? (
+                  <p className="text-xs text-stone-500">Loading languages…</p>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {languages.map((lang) => {
+                      const code = lang.code || lang._id || lang.id;
+                      if (!code) return null;
+                      return (
+                        <TextField
+                          key={code}
+                          value={dictValues[code] || ""}
+                          onChange={(v) => setDictValues((cur) => ({ ...cur, [code]: v }))}
+                          isInvalid={Boolean(fieldErrors[`translations.${code}`])}
+                        >
+                          <Label className="text-xs font-medium text-stone-700">
+                            {lang.name || lang.nativeName || code}{" "}
+                            <span className="font-mono text-stone-400">({code})</span>
+                          </Label>
+                          <TextArea placeholder={`Translation for ${code}…`} rows={2} dir="auto" />
+                          {fieldErrors[`translations.${code}`] && (
+                            <p className="mt-1 text-xs text-rose-600">{fieldErrors[`translations.${code}`]}</p>
+                          )}
+                        </TextField>
+                      );
+                    })}
+                  </div>
+                )}
+                {fieldErrors.translations && <p className="mt-2 text-xs text-rose-600">{fieldErrors.translations}</p>}
               </div>
-            </div>
+            )}
 
-            <div className="mt-4">
-              <TextField value={value} onChange={setValue} isRequired isInvalid={Boolean(fieldErrors.value)}>
-                <Label className="text-xs font-medium text-stone-700">Value</Label>
-                <TextArea placeholder="Translated text…" rows={3} dir="auto" />
-                {fieldErrors.value && <p className="mt-1 text-xs text-rose-600">{fieldErrors.value}</p>}
-              </TextField>
-            </div>
+            {kind !== "dictionary" && (
+              <div className="mt-4">
+                <TextField value={value} onChange={setValue} isRequired isInvalid={Boolean(fieldErrors.value)}>
+                  <Label className="text-xs font-medium text-stone-700">Value</Label>
+                  <TextArea placeholder="Translated text…" rows={3} dir="auto" />
+                  {fieldErrors.value && <p className="mt-1 text-xs text-rose-600">{fieldErrors.value}</p>}
+                </TextField>
+              </div>
+            )}
 
-            <div className="mt-4">
-              <TextField value={description} onChange={setDescription} isInvalid={Boolean(fieldErrors.description)}>
-                <Label className="text-xs font-medium text-stone-700">Description (optional)</Label>
-                <Input placeholder="Context for translators" />
-                {fieldErrors.description && <p className="mt-1 text-xs text-rose-600">{fieldErrors.description}</p>}
-              </TextField>
-            </div>
+            {(kind === "dictionary" || kind === "static") && (
+              <div className="mt-4">
+                <TextField value={description} onChange={setDescription} isInvalid={Boolean(fieldErrors.description)}>
+                  <Label className="text-xs font-medium text-stone-700">Description (optional)</Label>
+                  <Input placeholder="Context for translators" />
+                  {fieldErrors.description && <p className="mt-1 text-xs text-rose-600">{fieldErrors.description}</p>}
+                </TextField>
+              </div>
+            )}
           </section>
 
           <div className="glass-card sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 shadow-[0_12px_40px_rgb(0,0,0,0.12)]">
             <span className="text-xs text-stone-500">
-              {languageCode ? `${languageCode} · ${entityType}` : "Language and entity not set"}
+              {kind}
+              {key.trim() ? ` · ${key.trim()}` : ""}
+              {kind !== "dictionary" && languageCode ? ` · ${languageCode}` : ""}
             </span>
             <div className="flex items-center gap-2">
               <Button

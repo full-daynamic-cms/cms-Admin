@@ -63,8 +63,72 @@ export function useSaveTranslation() {
 }
 
 /**
+ * Fetch missing/untranslated fields grouped by entity.
+ * GET /api/admin/translation?lang=ar&languageCode=ar&entityType=Section&page=1&limit=10
+ * Returns { language, direction, entityType, items, pagination, truncated }.
+ */
+export function useTranslationMissing({ languageCode, entityType, page = 1, limit = 10, kind } = {}) {
+  return useQuery({
+    queryKey: ["admin-translation-missing", languageCode, entityType, page, limit, kind],
+    enabled: Boolean(languageCode),
+    queryFn: async () => {
+      const response = await newRequest.get("/api/admin/translation", {
+        params: {
+          ...(kind ? { kind } : {}),
+          lang: languageCode,
+          languageCode,
+          entityType,
+          page,
+          limit,
+        },
+      });
+      const body = assertOk(response, "Could not load missing translations");
+      return body?.data ?? { items: [], pagination: {} };
+    },
+  });
+}
+
+/**
+ * Save a single dynamic translation.
+ * PUT /api/admin/translation
+ * { kind: "dynamic", languageCode, entityType, entityId, field, value }
+ */
+export function useSaveDynamicTranslation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload) => {
+      const response = await newRequest.put("/api/admin/translation", payload);
+      return assertOk(response, "Could not save this translation");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-translation-missing"] });
+      queryClient.invalidateQueries({ queryKey: translationKeys.all });
+    },
+  });
+}
+
+/**
+ * Bulk-save dynamic translations for one entity.
+ * PUT /api/admin/translation
+ * { action: "bulk", kind: "dynamic", languageCode, entityType, items: [{ entityId, field, value }] }
+ */
+export function useBulkSaveTranslations() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload) => {
+      const response = await newRequest.put("/api/admin/translation", payload);
+      return assertOk(response, "Could not save translations");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-translation-missing"] });
+      queryClient.invalidateQueries({ queryKey: translationKeys.all });
+    },
+  });
+}
+
+/**
  * Perform translation actions via PUT /api/admin/translation with `action` field.
- * Supported: "delete", "bulk", "import"
+ * Supported: "bulk", "import", "delete"
  */
 export function useTranslationAction() {
   const queryClient = useQueryClient();

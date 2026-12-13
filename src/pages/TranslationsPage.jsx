@@ -1,196 +1,397 @@
-import { useState } from "react";
-import { Button, Chip } from "@heroui/react";
-import { Languages, Loader2, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button, Chip, ListBox, Select } from "@heroui/react";
+import { Check, ChevronLeft, ChevronRight, Languages, Plus, Save } from "lucide-react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
-import { DataTable } from "@/components/DataTable";
-import { ConfirmDialog } from "@/components/Fields";
 import { PageHeader } from "@/components/PageBits";
-import { useAdminTranslations, useTranslationAction } from "@/landing/translationQueries";
 import { useAdminLanguages } from "@/landing/languageQueries";
+import { useBulkSaveTranslations, useSaveDynamicTranslation, useTranslationMissing } from "@/landing/translationQueries";
 
-const kindTones = {
-  dictionary: "bg-sky-100/70 text-sky-950 border-sky-300/60",
-  static: "bg-violet-100/70 text-violet-950 border-violet-300/60",
-  dynamic: "bg-amber-100/70 text-amber-950 border-amber-300/60",
-};
+const ENTITY_TYPES = [
+  { id: "Page", label: "Page" },
+  { id: "Section", label: "Section" },
+  { id: "WebsiteSettings", label: "Website Settings" },
+];
 
-export function TranslationsPage() {
-  const navigate = useNavigate();
-  const translationsQuery = useAdminTranslations();
-  const languagesQuery = useAdminLanguages();
-  const translationAction = useTranslationAction();
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [translationToDelete, setTranslationToDelete] = useState(null);
+const KINDS = [
+  { id: "dictionary", label: "Dictionary" },
+  { id: "static", label: "Static" },
+  { id: "dynamic", label: "Dynamic" },
+];
 
-  const translations = Array.isArray(translationsQuery.data) ? translationsQuery.data : [];
-  const languages = Array.isArray(languagesQuery.data) ? languagesQuery.data : [];
+const PAGE_SIZE = 10;
 
-  function translationEntries(row) {
-    const t = row.translations;
-    if (t && typeof t === "object") return Object.entries(t);
-    if (row.languageCode && row.value != null) return [[row.languageCode, row.value]];
-    return [];
+function stripHtml(html) {
+  return String(html ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function FieldRow({ field, value, onChange, onSave, saving, saved }) {
+  const dirty = value.trim().length > 0 && value.trim() !== String(field.value || "").trim();
+
+  return (
+    <div className="rounded-xl border border-white/50 bg-white/40 p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-mono text-[11px] font-medium text-stone-500">{field.field}</p>
+          <p className="mt-1 line-clamp-2 text-xs text-stone-600" dir="auto">
+            {stripHtml(field.source) || "—"}
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant={saved ? "outline" : "primary"}
+          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium cursor-pointer ${
+            saved ? "glass-btn-outline" : "glass-btn-primary"
+          }`}
+          isDisabled={!dirty}
+          isPending={saving}
+          onPress={onSave}
+        >
+          {saved ? <Check size={12} /> : <Save size={12} />} {saved ? "Saved" : "Save"}
+        </Button>
+      </div>
+      <textarea
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        rows={2}
+        dir="auto"
+        placeholder="Translation…"
+        className="mt-2 w-full resize-y rounded-lg border border-white/60 bg-white/70 px-3 py-2 text-sm text-ink outline-none transition focus:border-amber-500/60"
+      />
+    </div>
+  );
+}
+
+function EntityCard({ item, languageCode, entityType, saveMutation, bulkMutation }) {
+  const fields = Array.isArray(item.fields) ? item.fields : [];
+  const [values, setValues] = useState(() =>
+    Object.fromEntries(fields.map((f) => [f.field, f.value || ""])),
+  );
+  const [savedFields, setSavedFields] = useState({});
+  const [savingAll, setSavingAll] = useState(false);
+
+  const dirtyFields = fields.filter((f) => {
+    const v = (values[f.field] || "").trim();
+    return v.length > 0 && v !== String(f.value || "").trim();
+  });
+
+  function setFieldValue(field, text) {
+    setValues((cur) => ({ ...cur, [field]: text }));
   }
 
-  function languageLabel(code) {
-    if (!code) return "—";
-    const lang = languages.find((l) => l.code === code || l._id === code || l.id === code);
-    return lang?.name || lang?.nativeName || code;
-  }
-
-  function onAdd() {
-    navigate("/translations/new");
-  }
-
-  function onEdit(translation) {
-    const id = translation._id || translation.id;
-    if (id) navigate(`/translations/${id}/edit`);
-  }
-
-  function onDeletePrompt(translation) {
-    setTranslationToDelete(translation);
-    setDeleteOpen(true);
-  }
-
-  async function onConfirmDelete() {
-    if (!translationToDelete) return;
-    const id = translationToDelete._id || translationToDelete.id;
+  async function saveField(field) {
     try {
-      await translationAction.mutateAsync({ id, action: "delete" });
-      toast.success("Translation deleted");
-      setDeleteOpen(false);
-      setTranslationToDelete(null);
+      await saveMutation.mutateAsync({
+        kind: "dynamic",
+        languageCode,
+        entityType,
+        entityId: item.entityId,
+        field: field.field,
+        value: (values[field.field] || "").trim(),
+      });
+      setSavedFields((cur) => ({ ...cur, [field.field]: true }));
+      toast.success("Translation saved");
+      setTimeout(() => setSavedFields((cur) => ({ ...cur, [field.field]: false })), 2000);
     } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || "Failed to delete translation");
+      toast.error(err?.response?.data?.message || err?.message || "Failed to save translation");
     }
   }
 
-  const columns = [
-    {
-      header: "Language",
-      rowHeader: true,
-      cell: (row) => {
-        const entries = translationEntries(row);
-        const firstCode = entries[0]?.[0] || row.languageCode || "";
-        return (
-          <div className="flex items-center gap-2.5">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-amber-400/15 text-amber-800 border border-amber-400/30">
-              <Languages size={14} />
-            </div>
-            <div>
-              <p className="font-medium text-ink">{languageLabel(firstCode) || "—"}</p>
-              <p className="text-xs text-stone-400 font-mono uppercase">
-                {entries.length > 1 ? `${entries.length} languages` : firstCode || "—"}
-              </p>
-            </div>
+  async function saveAll() {
+    if (dirtyFields.length === 0) return;
+    setSavingAll(true);
+    try {
+      await bulkMutation.mutateAsync({
+        action: "bulk",
+        kind: "dynamic",
+        languageCode,
+        entityType,
+        items: dirtyFields.map((f) => ({
+          entityId: item.entityId,
+          field: f.field,
+          value: (values[f.field] || "").trim(),
+        })),
+      });
+      toast.success(`${dirtyFields.length} translation(s) saved`);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || "Failed to save translations");
+    } finally {
+      setSavingAll(false);
+    }
+  }
+
+  return (
+    <section className="glass-card rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] md:p-6">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="grid h-8 w-8 place-items-center rounded-lg bg-amber-400/15 text-amber-800 border border-amber-400/30">
+            <Languages size={14} />
           </div>
-        );
-      },
-    },
-    {
-      header: "Key",
-      cell: (row) => (
-        <div>
-          <p className="font-mono text-xs font-medium text-ink">{row.key || "—"}</p>
-          {row.field && row.field !== row.key && (
-            <p className="text-[11px] text-stone-400 font-mono">{row.field}</p>
-          )}
-        </div>
-      ),
-    },
-    {
-      header: "Entity",
-      cell: (row) => (
-        <div>
-          <p className="text-xs font-medium text-stone-700 capitalize">{row.entityType || "—"}</p>
-          {row.entityId && (
-            <p className="text-[11px] text-stone-400 font-mono truncate max-w-32">{row.entityId}</p>
-          )}
-        </div>
-      ),
-    },
-    {
-      header: "Value",
-      cell: (row) => {
-        const entries = translationEntries(row);
-        const first = entries[0]?.[1];
-        return (
           <div>
-            <p className="max-w-56 truncate text-xs text-stone-600" dir="auto">
-              {first ?? row.value ?? "—"}
-            </p>
-            {entries.length > 1 && (
-              <p className="text-[11px] text-stone-400">+{entries.length - 1} more</p>
-            )}
+            <p className="font-medium text-ink">{item.label || item.entityId}</p>
+            <p className="font-mono text-[11px] text-stone-400">{item.entityId}</p>
           </div>
-        );
-      },
-    },
-    {
-      header: "Kind",
-      cell: (row) => {
-        const kind = row.kind || "dictionary";
-        return (
+        </div>
+        <div className="flex items-center gap-2">
           <Chip
             size="sm"
-            className={`capitalize glass-pill border backdrop-blur-md px-2.5 py-0.5 text-xs font-medium ${kindTones[kind] || kindTones.dictionary}`}
+            className="glass-pill border border-amber-300/60 bg-amber-100/70 px-2.5 py-0.5 text-xs font-medium text-amber-950"
           >
-            {kind}
+            {item.missingCount ?? fields.length} missing
           </Chip>
-        );
-      },
-    },
-  ];
+          <Button
+            size="sm"
+            variant="primary"
+            className="glass-btn-primary rounded-full px-3 py-1 text-[11px] font-medium cursor-pointer"
+            isDisabled={dirtyFields.length === 0}
+            isPending={savingAll}
+            onPress={saveAll}
+          >
+            <Save size={12} /> Save all{dirtyFields.length > 0 ? ` (${dirtyFields.length})` : ""}
+          </Button>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {fields.map((field) => (
+          <FieldRow
+            key={field.field}
+            field={field}
+            value={values[field.field] || ""}
+            onChange={(text) => setFieldValue(field.field, text)}
+            onSave={() => saveField(field)}
+            saving={saveMutation.isPending}
+            saved={Boolean(savedFields[field.field])}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function TranslationsPage() {
+  const navigate = useNavigate();
+  const languagesQuery = useAdminLanguages();
+  const languages = Array.isArray(languagesQuery.data) ? languagesQuery.data : [];
+  const defaultCode = languages.find((l) => l.isDefault)?.code || "en";
+
+  const [languageCode, setLanguageCode] = useState("");
+  const [entityType, setEntityType] = useState("Section");
+  const [kind, setKind] = useState("dynamic");
+  const [page, setPage] = useState(1);
+
+  // Default to the first non-default language (dynamic rows are not allowed for it)
+  useEffect(() => {
+    if (languageCode || languages.length === 0) return;
+    const first =
+      languages.find((l) => l.code && l.code !== defaultCode) ||
+      languages.find((l) => l.code);
+    if (first?.code) setLanguageCode(first.code);
+  }, [languages, languageCode, defaultCode]);
+
+  const missingQuery = useTranslationMissing({ languageCode, entityType, page, limit: PAGE_SIZE, kind });
+  const saveMutation = useSaveDynamicTranslation();
+  const bulkMutation = useBulkSaveTranslations();
+
+  const data = missingQuery.data;
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const pagination = data?.pagination || {};
+  const totalPages = pagination.totalPages || 1;
+  const resolvedEntityType = data?.entityType || entityType;
+
+  function onLanguageChange(code) {
+    setLanguageCode(String(code));
+    setPage(1);
+  }
+
+  function onEntityTypeChange(code) {
+    setEntityType(String(code));
+    setPage(1);
+  }
+
+  function onKindChange(code) {
+    setKind(String(code));
+    setPage(1);
+  }
 
   return (
     <div>
       <PageHeader
         kicker="Management"
         title="Translations"
-        description="Add and manage translation records — map fields to languages for pages, sections, and website settings."
+        description="Fill in missing translations for pages, sections, and website settings."
         action={
           <Button
             variant="primary"
             className="glass-btn-primary rounded-full px-4.5 py-2 text-xs font-medium cursor-pointer"
-            onPress={onAdd}
+            onPress={() => navigate("/translations/new")}
           >
             <Plus size={15} /> Add Translation
           </Button>
         }
       />
 
-      {translationsQuery.isLoading && (
+      {/* Filters */}
+      <div className="glass-card mb-6 grid gap-4 rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:grid-cols-3">
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-stone-700">Language</label>
+          <Select
+            className="w-full"
+            placeholder="Select language"
+            selectedKey={languageCode || null}
+            onSelectionChange={(k) => k != null && onLanguageChange(String(k))}
+          >
+            <Select.Trigger className="glass-panel border-white/60">
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover className="glass-modal">
+              <ListBox>
+                {languages.map((lang) => (
+                  <ListBox.Item
+                    key={lang.code || lang._id || lang.id}
+                    id={lang.code || lang._id || lang.id}
+                    textValue={lang.name || lang.code}
+                    className="hover:bg-white/60 rounded-lg"
+                  >
+                    {lang.name || lang.code} ({lang.code})
+                    {lang.isDefault ? " — default" : ""}
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
+          </Select>
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-stone-700">Kind</label>
+          <Select
+            className="w-full"
+            selectedKey={kind}
+            onSelectionChange={(k) => k != null && onKindChange(String(k))}
+          >
+            <Select.Trigger className="glass-panel border-white/60">
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover className="glass-modal">
+              <ListBox>
+                {KINDS.map((k2) => (
+                  <ListBox.Item key={k2.id} id={k2.id} textValue={k2.label} className="hover:bg-white/60 rounded-lg">
+                    {k2.label}
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
+          </Select>
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-stone-700">Entity Type</label>
+          <Select
+            className="w-full"
+            selectedKey={entityType}
+            onSelectionChange={(k) => k != null && onEntityTypeChange(String(k))}
+          >
+            <Select.Trigger className="glass-panel border-white/60">
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover className="glass-modal">
+              <ListBox>
+                {ENTITY_TYPES.map((t) => (
+                  <ListBox.Item key={t.id} id={t.id} textValue={t.label} className="hover:bg-white/60 rounded-lg">
+                    {t.label}
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
+          </Select>
+        </div>
+      </div>
+
+      {languagesQuery.isError && (
+        <div className="glass-panel mb-6 rounded-2xl border border-rose-200/60 p-6 text-center text-sm text-rose-600">
+          {languagesQuery.error?.message || "Could not load languages — translations need a language list."}
+        </div>
+      )}
+
+      {!languagesQuery.isLoading && !languagesQuery.isError && languages.length === 0 && (
+        <div className="glass-panel mb-6 rounded-2xl p-6 text-center text-sm text-stone-500">
+          No languages found. Add a language first, then come back to translate.
+        </div>
+      )}
+
+      {missingQuery.isLoading && (
         <div className="glass-panel rounded-2xl p-8 text-center text-sm text-stone-500">
-          Loading translations…
+          Loading missing translations…
         </div>
       )}
 
-      {translationsQuery.isError && (
-        <div className="glass-panel rounded-2xl p-6 text-center text-sm text-rose-600 border border-rose-200/60 mb-6">
-          {translationsQuery.error?.message || "Could not load translations"}
+      {missingQuery.isError && (
+        <div className="glass-panel mb-6 rounded-2xl border border-rose-200/60 p-6 text-center text-sm text-rose-600">
+          {missingQuery.error?.message || "Could not load missing translations"}
         </div>
       )}
 
-      {!translationsQuery.isLoading && (
-        <DataTable
-          label="Translations"
-          rows={translations}
-          columns={columns}
-          empty="No translations yet. Click 'Add Translation' to create your first one."
-          onEdit={onEdit}
-          onDelete={onDeletePrompt}
-        />
-      )}
+      {!missingQuery.isLoading && !missingQuery.isError && (
+        <>
+          {items.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-8 text-center text-sm text-stone-500">
+              {languageCode
+                ? `No missing translations for ${languageCode}.`
+                : "Select a language to see missing translations."}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {items.map((item) => (
+                <EntityCard
+                  key={item.entityId}
+                  item={item}
+                  languageCode={languageCode}
+                  entityType={resolvedEntityType}
+                  saveMutation={saveMutation}
+                  bulkMutation={bulkMutation}
+                />
+              ))}
+            </div>
+          )}
 
-      <ConfirmDialog
-        title="Delete this translation?"
-        body="This will permanently remove this translation record from the database."
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        onConfirm={onConfirmDelete}
-        pending={translationAction.isPending}
-      />
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-between">
+              <p className="text-xs text-stone-500">
+                Page {pagination.page || page} of {totalPages}
+                {typeof pagination.total === "number" ? ` · ${pagination.total} entities` : ""}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  className="glass-btn-outline rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer"
+                  isDisabled={page <= 1}
+                  onPress={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft size={14} /> Prev
+                </Button>
+                <Button
+                  variant="outline"
+                  className="glass-btn-outline rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer"
+                  isDisabled={page >= totalPages}
+                  onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next <ChevronRight size={14} />
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
