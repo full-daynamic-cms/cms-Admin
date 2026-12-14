@@ -121,7 +121,7 @@ export function SectionsPage() {
         const SecIcon = SECTION_ICONS[row.type] || Layers;
         return (
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-50 to-amber-100 border border-amber-300/40 text-amber-800 shadow-xs">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-amber-50 to-amber-100 border border-amber-300/40 text-amber-800 shadow-xs">
               <SecIcon size={15} />
             </div>
             <div className="min-w-0">
