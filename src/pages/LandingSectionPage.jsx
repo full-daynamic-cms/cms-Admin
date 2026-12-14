@@ -89,7 +89,7 @@ function HeroDesign({ form }) {
   const buttonText = buttonLabel && !/→\s*$/.test(buttonLabel) ? `${buttonLabel} →` : buttonLabel;
   return (
     <div
-      className="relative flex min-h-[460px] items-center overflow-hidden bg-[#1c2430] px-8 py-14 text-white sm:px-12"
+      className="relative flex min-h-115 items-center overflow-hidden bg-[#1c2430] px-8 py-14 text-white sm:px-12"
     >
       {image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
       <div className="absolute inset-0 bg-linear-to-r from-[#0c1016]/80 via-[#0c1016]/35 to-[#0c1016]/10" />
