@@ -4,7 +4,7 @@ import { Check, ChevronLeft, ChevronRight, Languages, Plus, Save } from "lucide-
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageBits";
-import { useAdminLanguages } from "@/landing/languageQueries";
+import { isLanguageActive, useAdminLanguages } from "@/landing/languageQueries";
 import { useBulkSaveTranslations, useSaveDynamicTranslation, useSaveTranslation, useTranslationMissing } from "@/landing/translationQueries";
 
 const ENTITY_TYPES = [
@@ -218,7 +218,7 @@ function EntityCard({ item, languageCode, entityType, saveMutation, bulkMutation
 export function TranslationsPage() {
   const navigate = useNavigate();
   const languagesQuery = useAdminLanguages();
-  const languages = Array.isArray(languagesQuery.data) ? languagesQuery.data : [];
+  const languages = (Array.isArray(languagesQuery.data) ? languagesQuery.data : []).filter(isLanguageActive);
   const defaultCode = languages.find((l) => l.isDefault)?.code || "en";
 
   const [languageCode, setLanguageCode] = useState("");

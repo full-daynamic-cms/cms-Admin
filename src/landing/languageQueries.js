@@ -15,6 +15,10 @@ function assertOk(response, fallback) {
   return response.data;
 }
 
+export function isLanguageActive(lang) {
+  return lang?.isActive !== false && lang?.status !== "inactive";
+}
+
 /**
  * Fetch all languages from /api/admin/language
  */

@@ -5,7 +5,7 @@ import { ArrowLeft, Save } from "lucide-react";
 import { toast } from "react-toastify";
 import { PageHeader } from "@/components/PageBits";
 import { useAdminTranslations, useSaveTranslation } from "@/landing/translationQueries";
-import { useAdminLanguages } from "@/landing/languageQueries";
+import { isLanguageActive, useAdminLanguages } from "@/landing/languageQueries";
 import { useAdminPages } from "@/landing/pageQueries";
 import { useAdminSections } from "@/landing/sectionQueries";
 
@@ -31,7 +31,7 @@ export function TranslationFormPage() {
   const pagesQuery = useAdminPages();
   const sectionsQuery = useAdminSections();
   const translations = Array.isArray(translationsQuery.data) ? translationsQuery.data : [];
-  const languages = Array.isArray(languagesQuery.data) ? languagesQuery.data : [];
+  const languages = (Array.isArray(languagesQuery.data) ? languagesQuery.data : []).filter(isLanguageActive);
   const pages = Array.isArray(pagesQuery.data) ? pagesQuery.data : [];
   const sections = Array.isArray(sectionsQuery.data) ? sectionsQuery.data : [];
   const translation = isEdit
