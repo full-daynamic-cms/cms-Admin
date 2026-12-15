@@ -127,7 +127,7 @@ export function AppShell() {
             <Button
               variant="outline"
               className={`${isDark ? "border-white/15 bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white" : "glass-btn-outline"} rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer`}
-              onPress={() => window.open("https://cmslanding-six.vercel.app/", "_blank", "noopener,noreferrer")}
+              onPress={() => window.open("https://cmslanding-ten.vercel.app/", "_blank", "noopener,noreferrer")}
             >
               <Globe size={14} />
               <span className="hidden sm:inline">View site</span>
