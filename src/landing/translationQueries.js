@@ -55,6 +55,7 @@ export function useSaveTranslation() {
     },
     onSuccess: (_result, variables) => {
       queryClient.invalidateQueries({ queryKey: translationKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["admin-translation-missing"] });
       if (variables?.id) {
         queryClient.invalidateQueries({ queryKey: translationKeys.detail(variables.id) });
       }
@@ -67,9 +68,10 @@ export function useSaveTranslation() {
  * GET /api/admin/translation?lang=ar&languageCode=ar&entityType=Section&page=1&limit=10
  * Returns { language, direction, entityType, items, pagination, truncated }.
  */
-export function useTranslationMissing({ languageCode, entityType, page = 1, limit = 10, kind } = {}) {
+export function useTranslationMissing({ languageCode, entityType, page = 1, limit = 10, kind, search } = {}) {
+  const query = typeof search === "string" ? search.trim() : "";
   return useQuery({
-    queryKey: ["admin-translation-missing", languageCode, entityType, page, limit, kind],
+    queryKey: ["admin-translation-missing", languageCode, entityType, page, limit, kind, query],
     enabled: Boolean(languageCode),
     queryFn: async () => {
       const response = await newRequest.get("/api/admin/translation", {
@@ -77,7 +79,8 @@ export function useTranslationMissing({ languageCode, entityType, page = 1, limi
           ...(kind ? { kind } : {}),
           lang: languageCode,
           languageCode,
-          entityType,
+          ...(kind === "dynamic" || !kind ? { entityType } : {}),
+          ...(query ? { search: query } : {}),
           page,
           limit,
         },
