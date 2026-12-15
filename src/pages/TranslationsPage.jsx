@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageBits";
 import { useAdminLanguages } from "@/landing/languageQueries";
-import { useBulkSaveTranslations, useSaveDynamicTranslation, useTranslationMissing } from "@/landing/translationQueries";
+import { useBulkSaveTranslations, useSaveDynamicTranslation, useSaveTranslation, useTranslationMissing } from "@/landing/translationQueries";
 
 const ENTITY_TYPES = [
   { id: "Page", label: "Page" },
@@ -68,6 +68,44 @@ function FieldRow({ field, value, onChange, onSave, saving, saved }) {
         className="mt-2 w-full resize-y rounded-lg border border-white/60 bg-white/70 px-3 py-2 text-sm text-ink outline-none transition focus:border-amber-500/60"
       />
     </div>
+  );
+}
+
+function KeyRow({ item, languageCode, onSave, saving }) {
+  const [text, setText] = useState(item.value || "");
+  const dirty = text.trim() !== String(item.value || "").trim();
+
+  return (
+    <section className="glass-card rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-mono text-xs font-medium text-stone-700">{item.key}</p>
+          {item.source ? (
+            <p className="mt-1 line-clamp-2 text-xs text-stone-500" dir="auto">
+              {item.source}
+            </p>
+          ) : null}
+        </div>
+        <Button
+          size="sm"
+          variant="primary"
+          className="glass-btn-primary shrink-0 rounded-full px-3 py-1 text-[11px] font-medium cursor-pointer"
+          isDisabled={!dirty || !text.trim()}
+          isPending={saving}
+          onPress={() => onSave(item, text.trim())}
+        >
+          <Save size={12} /> Save
+        </Button>
+      </div>
+      <textarea
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        rows={2}
+        dir="auto"
+        placeholder={`Value for ${languageCode}…`}
+        className="mt-3 w-full resize-y rounded-lg border border-white/60 bg-white/70 px-3 py-2 text-sm text-ink outline-none transition focus:border-amber-500/60"
+      />
+    </section>
   );
 }
 
@@ -187,6 +225,8 @@ export function TranslationsPage() {
   const [entityType, setEntityType] = useState("Section");
   const [kind, setKind] = useState("dynamic");
   const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
 
   // Default to the first non-default language (dynamic rows are not allowed for it)
   useEffect(() => {
@@ -197,9 +237,26 @@ export function TranslationsPage() {
     if (first?.code) setLanguageCode(first.code);
   }, [languages, languageCode, defaultCode]);
 
-  const missingQuery = useTranslationMissing({ languageCode, entityType, page, limit: PAGE_SIZE, kind });
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const isDynamic = kind === "dynamic";
+  const missingQuery = useTranslationMissing({
+    languageCode,
+    entityType: isDynamic ? entityType : undefined,
+    page,
+    limit: PAGE_SIZE,
+    kind,
+    search,
+  });
   const saveMutation = useSaveDynamicTranslation();
   const bulkMutation = useBulkSaveTranslations();
+  const saveKeyMutation = useSaveTranslation();
 
   const data = missingQuery.data;
   const items = Array.isArray(data?.items) ? data.items : [];
@@ -222,12 +279,27 @@ export function TranslationsPage() {
     setPage(1);
   }
 
+  async function saveKey(item, value) {
+    try {
+      await saveKeyMutation.mutateAsync({
+        action: "bulk",
+        kind: "static",
+        mode: "upsert",
+        languageCode,
+        items: [{ key: item.key, value }],
+      });
+      toast.success("Translation updated");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || "Failed to update translation");
+    }
+  }
+
   return (
     <div>
       <PageHeader
         kicker="Management"
         title="Translations"
-        description="Fill in missing translations for pages, sections, and website settings."
+        description="Edit static keys such as home.great-person, or fill in missing page and section fields."
         action={
           <Button
             variant="primary"
@@ -240,7 +312,7 @@ export function TranslationsPage() {
       />
 
       {/* Filters */}
-      <div className="glass-card mb-6 grid gap-4 rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:grid-cols-3">
+      <div className={`glass-card mb-6 grid gap-4 rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] ${isDynamic ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         <div>
           <label className="mb-1.5 block text-xs font-medium text-stone-700">Language</label>
           <Select
@@ -292,7 +364,7 @@ export function TranslationsPage() {
             </Select.Popover>
           </Select>
         </div>
-        <div>
+        {isDynamic && <div>
           <label className="mb-1.5 block text-xs font-medium text-stone-700">Entity Type</label>
           <Select
             className="w-full"
@@ -313,6 +385,15 @@ export function TranslationsPage() {
               </ListBox>
             </Select.Popover>
           </Select>
+        </div>}
+        <div className="sm:col-span-full">
+          <label className="mb-1.5 block text-xs font-medium text-stone-700">Search</label>
+          <input
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="Filter by key or sentence"
+            className="w-full rounded-xl border border-white/60 bg-white/70 px-3 py-2.5 text-sm text-ink outline-none transition focus:border-amber-500/60"
+          />
         </div>
       </div>
 
@@ -345,10 +426,14 @@ export function TranslationsPage() {
           {items.length === 0 ? (
             <div className="glass-panel rounded-2xl p-8 text-center text-sm text-stone-500">
               {languageCode
-                ? `No missing translations for ${languageCode}.`
-                : "Select a language to see missing translations."}
+                ? search
+                  ? `No translations match “${search}”.`
+                  : isDynamic
+                    ? `No missing translations for ${languageCode}.`
+                    : `No ${kind} translations for ${languageCode}. Add one with the key home.great-person.`
+                : "Select a language to see translations."}
             </div>
-          ) : (
+          ) : isDynamic ? (
             <div className="flex flex-col gap-4">
               {items.map((item) => (
                 <EntityCard
@@ -360,6 +445,30 @@ export function TranslationsPage() {
                   bulkMutation={bulkMutation}
                 />
               ))}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {items.map((item) => {
+                const translations =
+                  item.translations && typeof item.translations === "object" ? item.translations : null;
+                const row = translations
+                  ? {
+                      ...item,
+                      value: translations[languageCode] || "",
+                      source:
+                        languageCode !== defaultCode ? translations[defaultCode] || "" : "",
+                    }
+                  : item;
+                return (
+                  <KeyRow
+                    key={`${row.key}-${row.value}`}
+                    item={row}
+                    languageCode={languageCode}
+                    onSave={saveKey}
+                    saving={saveKeyMutation.isPending}
+                  />
+                );
+              })}
             </div>
           )}
 
