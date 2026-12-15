@@ -21,6 +21,9 @@
     "react-router-dom": "^7.6.0",
     "react-toastify": "^11.0.5"
   },
+  "overrides": {
+    "quill": "2.0.2"
+  },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^4.5.0",
