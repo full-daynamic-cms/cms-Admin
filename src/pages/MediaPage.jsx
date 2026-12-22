@@ -328,12 +328,12 @@ export function MediaPage() {
       <Modal isOpen={Boolean(previewItem)} onOpenChange={(open) => !open && setPreviewItem(null)}>
         <Modal.Backdrop>
           <Modal.Container>
-            <Modal.Dialog className="glass-modal relative max-w-3xl overflow-hidden p-0">
+            <Modal.Dialog className="glass-modal relative max-h-[90vh] w-[min(56rem,calc(100vw-2rem))] overflow-y-auto p-0">
               {previewItem && (
                 <>
-                  <div className="flex max-h-[80vh] items-center justify-center bg-stone-950/90 p-4">
+                  <div className="flex max-h-[75vh] items-center justify-center overflow-y-auto bg-stone-950/90 p-4">
                     {isImage(previewItem) && mediaUrl(previewItem) ? (
-                      <img src={mediaUrl(previewItem)} alt={mediaAlt(previewItem)} className="max-h-[70vh] max-w-full rounded-lg object-contain" />
+                      <img src={mediaUrl(previewItem)} alt={mediaAlt(previewItem)} className="max-h-none w-full rounded-lg object-contain" />
                     ) : (
                       <div className="grid place-items-center text-stone-300">
                         <FileImage size={48} />
