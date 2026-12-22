@@ -392,6 +392,23 @@ export function MediaPage() {
               </Modal.Header>
               <Modal.Body>
                 <div className="grid gap-4">
+                  {uploadFiles.length > 0 && uploadFiles[0].type?.startsWith("image/") && (
+                    <div className="relative">
+                      <img
+                        src={URL.createObjectURL(uploadFiles[0])}
+                        alt={uploadFiles[0].name}
+                        className="max-h-48 w-full rounded-xl object-cover border border-white/60"
+                      />
+                      <button
+                        type="button"
+                        title="Remove image"
+                        onClick={() => setUploadFiles((cur) => cur.slice(1))}
+                        className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-stone-900/70 text-white transition hover:bg-rose-600 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
                   <div>
                     <input
                       ref={fileInputRef}
@@ -403,47 +420,13 @@ export function MediaPage() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300/80 bg-white/50 px-4 py-6 text-sm text-stone-500 transition hover:border-amber-400/60 hover:bg-amber-50/40"
+                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-stone-300/80 bg-white/50 px-4 py-3 text-xs font-medium text-stone-600 transition hover:border-amber-400/60 hover:bg-amber-50/40"
                     >
-                      <Upload size={20} className="text-stone-400" />
+                      <Upload size={14} className="text-stone-400" />
                       {uploadFiles.length
                         ? `${uploadFiles.length} file${uploadFiles.length > 1 ? "s" : ""} selected — click to change`
-                        : "Click to choose files"}
+                        : "Choose files"}
                     </button>
-                    {uploadFiles.length > 0 && (
-                      <div className="mt-2 rounded-xl border border-white/60 bg-white/50 p-2">
-                        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                          Selected files
-                        </p>
-                        <ul className="grid max-h-48 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
-                          {uploadFiles.map((f, i) => {
-                            const preview = f.type?.startsWith("image/") ? URL.createObjectURL(f) : null;
-                            return (
-                              <li key={`${f.name}-${i}`} className="group relative overflow-hidden rounded-lg border border-white/60 bg-stone-100/60">
-                                {preview ? (
-                                  <img src={preview} alt={f.name} className="aspect-square w-full object-cover" />
-                                ) : (
-                                  <span className="grid aspect-square w-full place-items-center text-stone-400">
-                                    <FileImage size={20} />
-                                  </span>
-                                )}
-                                <span className="block truncate px-1.5 py-1 text-[10px] text-stone-500" title={f.name}>
-                                  {f.name}
-                                </span>
-                                <button
-                                  type="button"
-                                  title="Remove"
-                                  onClick={() => setUploadFiles((cur) => cur.filter((_, idx) => idx !== i))}
-                                  className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-stone-900/70 text-white opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer"
-                                >
-                                  ×
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    )}
                   </div>
                   <TextControl
                     label="Alt text"
