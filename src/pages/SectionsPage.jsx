@@ -1,17 +1,23 @@
 import { useState } from "react";
-import { Button, Chip } from "@heroui/react";
+import { Button, Chip, Modal } from "@heroui/react";
 import {
   Copy,
+  Eye,
   Layers,
   Loader2,
   Plus,
+  X,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { DataTable } from "@/components/DataTable";
 import { ConfirmDialog } from "@/components/Fields";
 import { PageHeader } from "@/components/PageBits";
 import { SectionFormDialog, SECTION_ICONS } from "@/components/sections/SectionFormDialog";
-import { useAdminSections, useAdminSectionAction } from "@/landing/sectionQueries";
+import { useAdminSectionDetail, useAdminSections, useAdminSectionAction } from "@/landing/sectionQueries";
+import { adminToLanding } from "@/landing/queries";
+import { formFromApi } from "@/landing/payload";
+import { resolveSection } from "@/landing/sections";
+import { AnySectionPreview } from "@/pages/LandingSectionPage";
 import { useNavigate } from "react-router-dom";
 
 // ── Status chip colours ────────────────────────────────────────────────────
@@ -33,6 +39,72 @@ function shownDate(value) {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(d);
 }
 
+function SectionPreviewModal({ section, open, onOpenChange }) {
+  const id = open ? section?._id || section?.id || null : null;
+  const detail = useAdminSectionDetail(id);
+  const record = detail.data;
+
+  let content = null;
+  if (record) {
+    const landing = adminToLanding(record);
+    const sectionKey = record.type === "custom"
+      ? (record.name ? String(record.name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") : "custom")
+      : record.type;
+    const descriptor = resolveSection(sectionKey, record) ?? resolveSection(record.type, record);
+    if (descriptor && landing) {
+      content = { section: descriptor, form: formFromApi(descriptor, landing) };
+    }
+  }
+
+  return (
+    <Modal isOpen={open} onOpenChange={onOpenChange}>
+      <Modal.Backdrop>
+        <Modal.Container>
+          <Modal.Dialog className="glass-modal relative flex max-h-[92vh] w-[95vw] max-w-none flex-col overflow-hidden p-0">
+            <Modal.CloseTrigger className="absolute right-4 top-4 z-20 grid h-8 w-8 place-items-center rounded-full glass-pill text-stone-500 transition-all cursor-pointer hover:bg-rose-100/70 hover:text-rose-700" />
+            <Modal.Header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/60 bg-white/40 px-6 py-4 backdrop-blur-md">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-amber-50 to-amber-100 border border-amber-300/40 text-amber-800">
+                  <Eye size={15} />
+                </div>
+                <div className="min-w-0">
+                  <Modal.Heading className="truncate font-serif text-lg text-ink">
+                    {section?.name || "Section"}
+                  </Modal.Heading>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">
+                    Section preview{section?.type ? ` · ${labelFromType(section.type)}` : ""}
+                  </p>
+                </div>
+              </div>
+             
+            </Modal.Header>
+            <Modal.Body className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6" style={{ background: "#0f172a" }}>
+              {detail.isLoading && (
+                <div className="grid place-items-center py-16 text-sm" style={{ color: "#f8fafc" }}>
+                  <Loader2 size={20} className="animate-spin" />
+                </div>
+              )}
+              {detail.isError && (
+                <p className="py-10 text-center text-sm text-rose-400">
+                  {detail.error?.message || "Could not load preview"}
+                </p>
+              )}
+              {!detail.isLoading && !detail.isError && content && (
+                <div className="overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
+                  <AnySectionPreview section={content.section} form={content.form} />
+                </div>
+              )}
+              {!detail.isLoading && !detail.isError && !content && (
+                <p className="py-10 text-center text-sm" style={{ color: "#94a3b8" }}>Nothing to preview yet.</p>
+              )}
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
+  );
+}
+
 // ── Page ───────────────────────────────────────────────────────────────────
 export function SectionsPage() {
   const navigate = useNavigate();
@@ -43,6 +115,7 @@ export function SectionsPage() {
   const [activeSection, setActiveSection] = useState(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [sectionToDelete, setSectionToDelete] = useState(null);
+  const [previewSection, setPreviewSection] = useState(null);
   const [pendingActionId, setPendingActionId] = useState(null);
   const [pendingActionType, setPendingActionType] = useState(null);
 
@@ -299,8 +372,15 @@ export function SectionsPage() {
           empty="No sections yet. Click 'Add Section' to create your first one."
           onEdit={onEdit}
           onDelete={onDeletePrompt}
+          onPreview={setPreviewSection}
         />
       )}
+
+      <SectionPreviewModal
+        section={previewSection}
+        open={Boolean(previewSection)}
+        onOpenChange={(open) => !open && setPreviewSection(null)}
+      />
 
       {/* Add / Edit Dialog */}
       <SectionFormDialog

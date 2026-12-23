@@ -1,8 +1,8 @@
 import { Button, Table } from "@heroui/react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 
-export function DataTable({ label, rows, columns, onEdit, onDelete, empty, maxBodyHeight }) {
-  const showActions = Boolean(onEdit || onDelete);
+export function DataTable({ label, rows, columns, onEdit, onDelete, onPreview, empty, maxBodyHeight }) {
+  const showActions = Boolean(onEdit || onDelete || onPreview);
 
   if (rows.length === 0) {
     return (
@@ -40,6 +40,18 @@ export function DataTable({ label, rows, columns, onEdit, onDelete, empty, maxBo
                   {showActions && (
                     <Table.Cell className="px-4 py-3.5">
                       <div className="flex gap-1">
+                        {onPreview && (
+                          <Button
+                            isIconOnly
+                            aria-label={`Preview ${label} row`}
+                            variant="ghost"
+                            size="sm"
+                            className="rounded-lg hover:bg-sky-100/70 hover:text-sky-800 text-stone-600 transition-colors"
+                            onPress={() => onPreview(row)}
+                          >
+                            <Eye size={14} />
+                          </Button>
+                        )}
                         {onEdit && (
                           <Button
                             isIconOnly

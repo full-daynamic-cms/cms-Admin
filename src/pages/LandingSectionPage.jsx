@@ -82,26 +82,45 @@ function splitHeroTitle(title) {
   return { lead: words.slice(0, -4).join(" "), accent: words.slice(-4).join(" ") };
 }
 
+const previewButtonStyle = {
+  borderRadius: "40px",
+  boxShadow: "rgba(192, 38, 211, 0.5) 0px 0px 25px, rgba(124, 58, 237, 0.4) 0px 4px 15px",
+  background: "linear-gradient(135deg, rgb(192, 38, 211) 0%, rgb(124, 58, 237) 50%, rgb(37, 99, 235) 100%) 0px 0px / 200% 200%",
+  transition: "0.3s cubic-bezier(0.16, 1, 0.3, 1)",
+};
+
+function PreviewButton({ children, className = "", href }) {
+  const classes = `inline-flex px-4 py-2.5 text-sm font-medium text-white cursor-pointer ${className}`;
+  if (href) {
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className={classes} style={previewButtonStyle}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <span className={classes} style={previewButtonStyle}>
+      {children}
+    </span>
+  );
+}
+
 function HeroDesign({ form }) {
   const { lead, accent } = splitHeroTitle(form.title);
   const image = useLocalImage(form.file, form.fileUrl);
   const buttonLabel = String(form.buttonText ?? "").trim();
   const buttonText = buttonLabel && !/→\s*$/.test(buttonLabel) ? `${buttonLabel} →` : buttonLabel;
   return (
-    <div
-      className="relative flex min-h-115 items-center overflow-hidden bg-[#1c2430] px-8 py-14 text-white sm:px-12"
-    >
-      {image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
-      <div className="absolute inset-0 bg-linear-to-r from-[#0c1016]/80 via-[#0c1016]/35 to-[#0c1016]/10" />
-      <div className="relative max-w-3xl">
-        {form.subtitle ? (
-          <div className="flex items-center gap-3 text-[11px] tracking-[0.28em] text-[#d4bc86] uppercase">
-            <span className="h-px w-8 bg-[#d4bc86]" />
-            {form.subtitle}
+    <div className="grid items-center gap-8 bg-[#edf2fb] px-8 py-14 text-[#0f172a] sm:px-12 lg:grid-cols-2 lg:gap-16">
+      <div>
+        {form.sectionName ? (
+          <div className="flex items-center gap-3  tracking-[0.28em] text-[#8200db] uppercase">
+            <span className="w-8 bg-[#8200db] text-2xl font-bolder" />
+            {form.sectionName}
           </div>
         ) : null}
         {lead ? (
-          <h2 className="mt-4 font-serif text-4xl leading-[1.05] text-white sm:text-6xl">
+          <h2 className="mt-4 font-serif text-4xl leading-[1.05] text-black sm:text-6xl">
             {lead}
             {accent ? (
               <>
@@ -111,11 +130,29 @@ function HeroDesign({ form }) {
             ) : null}
           </h2>
         ) : null}
-        <RichCopy html={form.description} className="mt-6 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base" />
+        {form.subtitle ? (
+          <h1 className="font-bold leading-relaxed text-4xl text-[#8200db]">
+            {form.subtitle}
+          </h1>
+        ) : null}
+        <RichCopy
+          html={form.description}
+          className="mt-6 max-w-xl text-sm leading-relaxed text-[#0f172a]/80 sm:text-base"
+        />
         {buttonText ? (
-          <span className="mt-8 inline-flex border border-[#ead9ad] bg-[#c6a15b] px-4 py-2.5 text-sm font-medium text-[#1c1408]">{buttonText}</span>
+          <PreviewButton className="mt-8" href={form.buttonLink || undefined}>{buttonText}</PreviewButton>
         ) : null}
       </div>
+      {image ? (
+        <div className="relative">
+          <div className="absolute -bottom-3 h-[86%] w-[92%] border border-[#c7d2e8] right-0" />
+          <img
+            src={image}
+            alt=""
+            className="relative ml-auto h-72 w-full max-w-md object-cover sm:h-96"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -152,9 +189,9 @@ function AboutDesign({ form, imageSide = "left" }) {
   );
   const copy = (
     <div>
-          {form.subtitle ? <p className="text-[11px] tracking-[0.22em] text-[#9a7433] uppercase">{form.subtitle}</p> : null}
-          {form.title ? <h2 className="mt-3 font-serif text-4xl leading-[1.05] sm:text-5xl">{form.title}</h2> : null}
-          <RichCopy html={form.description} className="mt-5 max-w-xl text-sm leading-relaxed text-stone-600 sm:text-base" />
+          {form.subtitle ? <p className="text-[11px] tracking-[0.22em] text-[#8200db] uppercase">{form.subtitle}</p> : null}
+          {form.title ? <h2 className="mt-3 font-serif text-4xl leading-[1.05] text-black sm:text-5xl">{form.title}</h2> : null}
+          <RichCopy html={form.description} className="mt-5 max-w-xl text-sm leading-relaxed text-[#0f172a]/80 sm:text-base" />
           {cards.length ? (
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {cards.map((item, index) => {
@@ -242,11 +279,30 @@ function ItemFieldPreview({ field, item }) {
   if (!plainText(value)) return null;
   if (field.type === "area") return <p className="mt-2 text-sm leading-relaxed text-stone-600 whitespace-pre-line">{value}</p>;
   if (field.key === "title") return <h3 className="mt-2 font-serif text-2xl">{value}</h3>;
-  if (field.key === "value") return <p className="mt-1 font-serif text-3xl text-[#c6a15b]">{value}</p>;
+  if (field.key === "value") return <p className="mt-1 font-serif text-3xl ">{value}</p>;
   if (field.key === "number" || field.key === "category" || field.key === "icon") {
-    return <p className="text-xs tracking-[0.18em] text-[#9a7433] uppercase">{value}</p>;
+    return <p className="text-xs tracking-[0.18em]  uppercase">{value}</p>;
   }
-  if (field.key === "link") return <p className="mt-3 text-sm text-[#9a7433]">{value}</p>;
+  if (field.key === "buttonText") {
+    return (
+      <div className="mt-3 flex justify-center">
+        <PreviewButton href={item.buttonLink || undefined}>{value}</PreviewButton>
+      </div>
+    );
+  }
+  if (field.key === "buttonLink") return null;
+  if (field.key === "link") {
+    return (
+      <a
+        href={value}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-3 inline-block text-sm text-[#8200db] underline-offset-2 hover:underline"
+      >
+        {value}
+      </a>
+    );
+  }
   return <p className="mt-2 text-sm text-ink">{value}</p>;
 }
 
@@ -257,19 +313,19 @@ function CustomSectionDesign({ form, section }) {
     <div className="bg-[#f4efe6] px-6 py-10 text-ink sm:px-10 sm:py-12">
       <div className="mx-auto max-w-2xl text-center">
         {form.subtitle ? (
-          <p className="text-[11px] tracking-[0.22em] text-[#9a7433] uppercase">{form.subtitle}</p>
+          <p className="text-[11px] tracking-[0.22em] text-[#8200db] uppercase">{form.subtitle}</p>
         ) : form.sectionName ? (
-          <p className="text-[11px] tracking-[0.22em] text-stone-500 uppercase">{form.sectionName}</p>
+          <p className="text-[11px] tracking-[0.22em] text-[#8200db] uppercase">{form.sectionName}</p>
         ) : null}
-        {form.title ? <h2 className="mt-3 font-serif text-4xl leading-[1.05] sm:text-5xl">{form.title}</h2> : null}
-        <RichCopy html={form.description} className="mt-5 text-sm leading-relaxed text-stone-600" />
+        {form.title ? <h2 className="mt-3 font-serif text-4xl leading-[1.05] text-black sm:text-5xl">{form.title}</h2> : null}
+        <RichCopy html={form.description} className="mt-5 text-sm leading-relaxed text-[#0f172a]/80" />
         <div className="mt-6 flex justify-center">
           <PreviewImage file={form.file} url={form.fileUrl} className="h-72" />
         </div>
       </div>
       {form.buttonText ? (
         <div className="mt-6 flex justify-center">
-          <span className="inline-flex border border-[#ead9ad] bg-[#c6a15b] px-4 py-2.5 text-sm font-medium text-[#1c1408]">{form.buttonText}</span>
+          <PreviewButton href={form.buttonLink || undefined}>{form.buttonText}</PreviewButton>
         </div>
       ) : null}
       {fields.length && items.length ? (
@@ -291,11 +347,7 @@ export function PreviewFrame({ url = "northline.build", children, className = ""
   return (
     <div className={`overflow-hidden rounded-2xl border border-stone-300/50 bg-white shadow-2xl shadow-stone-900/10 ${className}`}>
       <div className="flex items-center gap-3 border-b border-stone-200/70 bg-stone-100/90 px-4 py-2.5">
-        <div className="flex shrink-0 gap-1.5" aria-hidden="true">
-          <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-        </div>
+        
         <div className="min-w-0 flex-1 truncate rounded-lg border border-stone-200/70 bg-white/90 px-3 py-1 text-center text-[11px] text-stone-500">
           {url}
         </div>
@@ -319,19 +371,48 @@ export function SectionPreview({ section, form }) {
   if (section.key === "testimonials") return <TestimonialsDesign form={form} />;
   if (section.key === "footer") return <FooterDesign form={form} />;
   if (section.key === "contact") return <ContactDesign form={form} />;
+  if (section.key === "faq") return <FaqDesign form={form} />;
   if (isVisionSection(section)) return <VisionDesign form={form} />;
   if (isGoalsSection(section)) return <AboutDesign form={form} imageSide="right" />;
   return <CustomSectionDesign form={form} section={section} />;
+}
+
+function FaqDesign({ form }) {
+  const items = form.items.filter((item) => plainText(item.question) || plainText(item.answer));
+  return (
+    <div className="bg-[#f4efe6] px-6 py-10 text-ink sm:px-10 sm:py-14">
+      <div className="mx-auto max-w-3xl">
+        <p className="text-[11px] tracking-[0.22em] text-[#8200db] uppercase">{form.subtitle || "FAQ"}</p>
+        {form.title ? <h2 className="mt-3 font-serif text-4xl leading-[1.05] text-black sm:text-5xl">{form.title}</h2> : null}
+        <RichCopy html={form.description} className="mt-4 text-sm leading-relaxed text-[#0f172a]/80" />
+        {items.length ? (
+          <div className="mt-8 flex flex-col gap-3">
+            {items.map((item) => (
+              <details key={item.id} className="group border border-[#e4dccb] bg-white px-5 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold">
+                  {plainText(item.question) || "Question"}
+                  <span className="text-[#9a7433] transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <RichCopy html={item.answer} className="mt-3 text-sm leading-relaxed text-stone-600" />
+              </details>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-8 text-sm text-stone-500">Add questions and answers to preview the FAQ.</p>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function VisionDesign({ form }) {
   const cards = form.items.filter((item) => item.title || plainText(item.description));
   return (
     <div className="bg-[#f3efe6] px-6 py-10 text-ink sm:px-10 sm:py-14">
-      <p className="text-[11px] tracking-[0.22em] text-stone-500 uppercase">{form.subtitle || "Purpose"}</p>
+      <p className="text-[11px] tracking-[0.22em] text-[#8200db] uppercase">{form.subtitle || "Purpose"}</p>
       <div className="mt-4 grid items-start gap-8 lg:grid-cols-2 lg:gap-20">
-        {form.title ? <h2 className="font-serif text-4xl leading-tight sm:text-5xl">{form.title}</h2> : <div />}
-        <RichCopy html={form.description} className="max-w-md text-sm leading-relaxed text-stone-500 lg:pt-3" />
+        {form.title ? <h2 className="font-serif text-4xl leading-tight text-black sm:text-5xl">{form.title}</h2> : <div />}
+        <RichCopy html={form.description} className="max-w-md text-sm leading-relaxed text-[#0f172a]/80 lg:pt-3" />
       </div>
       {cards.length ? (
         <div className="mt-10 grid gap-5 sm:grid-cols-2">
@@ -352,10 +433,10 @@ function ServicesDesign({ form }) {
   const cards = form.items.filter((item) => item.title || item.number || plainText(item.description) || item.imageUrl || item.imageFile);
   return (
     <div className="bg-[#f4efe6] px-5 py-8 text-ink sm:px-8 sm:py-10">
-      <p className="text-[11px] tracking-[0.22em] text-stone-500 uppercase">{form.sectionName || "Services"}</p>
+      <p className="text-[11px] tracking-[0.22em] text-[#8200db] uppercase">{form.sectionName || "Services"}</p>
       <div className="mt-4 grid items-start gap-6 lg:grid-cols-2 lg:gap-16">
-        {form.title ? <h2 className="font-serif text-4xl leading-[1.05] sm:text-5xl">{form.title}</h2> : <div />}
-        <RichCopy html={form.description} className="text-sm leading-relaxed text-stone-500 lg:pt-2" />
+        {form.title ? <h2 className="font-serif text-4xl leading-[1.05] text-black sm:text-5xl">{form.title}</h2> : <div />}
+        <RichCopy html={form.description} className="text-sm leading-relaxed text-[#0f172a]/80 lg:pt-2" />
       </div>
       {cards.length ? (
         <div className="mt-8 grid gap-px bg-[#e6dfd2] sm:grid-cols-2 lg:grid-cols-3">
@@ -395,9 +476,9 @@ function TestimonialsDesign({ form }) {
   return (
     <div className="overflow-hidden bg-[#f4efe6] py-10 text-ink">
       <div className="px-6 sm:px-10">
-        <p className="text-[11px] tracking-[0.22em] text-stone-500 uppercase">{form.sectionName || "Testimonials"}</p>
-        {form.title ? <h2 className="mt-3 font-serif text-4xl leading-[1.05] sm:text-5xl">{form.title}</h2> : null}
-        <RichCopy html={form.description} className="mt-4 max-w-xl text-sm leading-relaxed text-stone-500" />
+        <p className="text-[11px] tracking-[0.22em] text-[#8200db] uppercase">{form.sectionName || "Testimonials"}</p>
+        {form.title ? <h2 className="mt-3 font-serif text-4xl leading-[1.05] text-black sm:text-5xl">{form.title}</h2> : null}
+        <RichCopy html={form.description} className="mt-4 max-w-xl text-sm leading-relaxed text-[#0f172a]/80" />
       </div>
       {track.length ? (
         <div className="testimonial-marquee mt-10">
@@ -570,7 +651,8 @@ function ContactDesign({ form }) {
     <div className="bg-[#f4efe6] px-5 py-8 text-ink sm:px-8 sm:py-10">
       <div className="grid items-start gap-8 sm:grid-cols-2 sm:gap-10">
         <div>
-          {form.title ? <h2 className="font-serif text-4xl leading-[1.05] sm:text-5xl">{form.title}</h2> : null}
+          {form.title ? <h2 className="font-serif text-4xl leading-[1.05] text-black sm:text-5xl">{form.title}</h2> : null}
+          {eyebrow ? <p className="mt-3 text-[11px] tracking-[0.2em] text-[#8200db] uppercase">{eyebrow}</p> : null}
           {details.length ? (
             <ul className={`divide-y divide-[#e4dccb] border-[#e4dccb] ${form.title ? "mt-8 border-y" : "border-y"}`}>
               {details.map((row) => {
@@ -617,7 +699,7 @@ function ContactDesign({ form }) {
             <ContactField label="Budget" value="Select a range" select className="sm:col-span-2" />
             <ContactField label="Message" value="Project details, location, timeline..." area className="sm:col-span-2" />
           </div>
-          <span className="mt-5 flex items-center justify-center bg-[#c6a15b] px-4 py-3 text-sm text-[#1c1408]">Send Inquiry →</span>
+          <PreviewButton className="mt-5 w-full justify-center py-3">Send Inquiry →</PreviewButton>
         </div>
       </div>
     </div>
@@ -664,7 +746,7 @@ function HeaderDesign({ form }) {
         </div>
       ) : null}
       {form.buttonText ? (
-        <span className="shrink-0 border border-[#ead9ad] bg-[#c6a15b] px-4 py-2 text-sm font-medium text-[#1c1408]">{form.buttonText}</span>
+        <PreviewButton className="shrink-0 px-4 py-2" href={form.buttonLink || undefined}>{form.buttonText}</PreviewButton>
       ) : null}
     </div>
   );

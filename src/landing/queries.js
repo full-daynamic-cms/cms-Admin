@@ -67,7 +67,7 @@ async function fetchFullSection(record) {
 }
 
 // Map an admin section record to the shape the landing form expects
-function adminToLanding(record) {
+export function adminToLanding(record) {
   if (!record) return null;
   let content = record.content;
   if (typeof content === "string") {
