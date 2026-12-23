@@ -214,7 +214,7 @@ export function AdminEditSectionPage() {
     const body = new FormData();
     body.append("id", record?._id || record?.id || "");
     body.append("name", name.trim());
-    body.append("type", typeKey || section?.key || "");
+    body.append("type", custom || typeKey === "custom" ? "custom" : typeKey || section?.key || "");
     body.append("order", String(Number(order) || 0));
     body.append("status", record?.status || "active");
     body.append("content", JSON.stringify(payloadContent));

@@ -256,6 +256,12 @@ export function ContactsPage() {
         kicker="Management"
         title="Contact Messages"
         description="Review messages submitted through the contact form — update status and manage submissions."
+        action={
+          <span className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-stone-600">
+            <MessageSquare size={13} className="text-stone-400" />
+            {contacts.length} {contacts.length === 1 ? "message" : "messages"}
+          </span>
+        }
       />
 
       {contactsQuery.isLoading && (
@@ -275,6 +281,7 @@ export function ContactsPage() {
           label="Contact messages"
           rows={contacts}
           columns={columns}
+          maxBodyHeight={400}
           empty="No contact messages yet. New submissions will appear here."
           onDelete={onDeletePrompt}
         />

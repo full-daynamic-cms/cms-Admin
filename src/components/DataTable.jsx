@@ -1,7 +1,7 @@
 import { Button, Table } from "@heroui/react";
 import { Pencil, Trash2 } from "lucide-react";
 
-export function DataTable({ label, rows, columns, onEdit, onDelete, empty }) {
+export function DataTable({ label, rows, columns, onEdit, onDelete, empty, maxBodyHeight }) {
   const showActions = Boolean(onEdit || onDelete);
 
   if (rows.length === 0) {
@@ -16,7 +16,10 @@ export function DataTable({ label, rows, columns, onEdit, onDelete, empty }) {
   return (
     <div className="glass-card office-table-scroll overflow-x-auto rounded-2xl shadow-[0_10px_30px_-5px_rgba(28,25,20,0.06)]">
       <Table className="w-max min-w-full overflow-visible">
-        <Table.ScrollContainer className="overflow-visible">
+        <Table.ScrollContainer
+          className={maxBodyHeight ? "overflow-auto" : "overflow-visible"}
+          style={maxBodyHeight ? { maxHeight: maxBodyHeight } : undefined}
+        >
           <Table.Content aria-label={label} className="w-max min-w-full">
             <Table.Header>
               {columns.map((column) => (

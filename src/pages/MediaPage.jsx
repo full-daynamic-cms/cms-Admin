@@ -176,13 +176,19 @@ export function MediaPage() {
         title="Media Library"
         description="Upload, organize and manage images and files used across your site."
         action={
-          <Button
-            variant="primary"
-            className="glass-btn-primary rounded-full px-5 py-2 text-xs font-medium cursor-pointer"
-            onPress={openUpload}
-          >
-            <Upload size={14} /> Upload files
-          </Button>
+          <div className="flex items-center gap-3">
+            <span className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-stone-600">
+              <ImageIcon size={13} className="text-stone-400" />
+              {mediaQuery.data?.pagination?.total ?? items.length} {(mediaQuery.data?.pagination?.total ?? items.length) === 1 ? "file" : "files"}
+            </span>
+            <Button
+              variant="primary"
+              className="glass-btn-primary rounded-full px-5 py-2 text-xs font-medium cursor-pointer"
+              onPress={openUpload}
+            >
+              <Upload size={14} /> Upload files
+            </Button>
+          </div>
         }
       />
 

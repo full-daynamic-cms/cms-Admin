@@ -46,7 +46,9 @@ export function SectionsPage() {
   const [pendingActionId, setPendingActionId] = useState(null);
   const [pendingActionType, setPendingActionType] = useState(null);
 
-  const sections = Array.isArray(sectionsQuery.data) ? sectionsQuery.data : [];
+  const sections = (Array.isArray(sectionsQuery.data) ? sectionsQuery.data : [])
+    .slice()
+    .sort((a, b) => new Date(b.updatedAt ?? 0) - new Date(a.updatedAt ?? 0));
 
   function onAdd() {
     navigate('/sections/add')
@@ -260,13 +262,19 @@ export function SectionsPage() {
         title="Sections"
         description="Create and manage reusable content sections — control type, order, status, and assign them to pages."
         action={
-          <Button
-            variant="primary"
-            className="glass-btn-primary rounded-full px-4.5 py-2 text-xs font-medium cursor-pointer"
-            onPress={onAdd}
-          >
-            <Plus size={15} /> Add Section
-          </Button>
+          <div className="flex items-center gap-3">
+            <span className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-stone-600">
+              <Layers size={13} className="text-stone-400" />
+              {sections.length} {sections.length === 1 ? "section" : "sections"}
+            </span>
+            <Button
+              variant="primary"
+              className="glass-btn-primary rounded-full px-4.5 py-2 text-xs font-medium cursor-pointer"
+              onPress={onAdd}
+            >
+              <Plus size={15} /> Add Section
+            </Button>
+          </div>
         }
       />
 
@@ -287,6 +295,7 @@ export function SectionsPage() {
           label="Sections"
           rows={sections}
           columns={columns}
+          maxBodyHeight={400}
           empty="No sections yet. Click 'Add Section' to create your first one."
           onEdit={onEdit}
           onDelete={onDeletePrompt}

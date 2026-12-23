@@ -171,13 +171,19 @@ export function LanguagesPage() {
         title="Languages"
         description="Add and manage site languages — set codes, native names, text direction, and active status."
         action={
-          <Button
-            variant="primary"
-            className="glass-btn-primary rounded-full px-4.5 py-2 text-xs font-medium cursor-pointer"
-            onPress={onAdd}
-          >
-            <Plus size={15} /> Add Language
-          </Button>
+          <div className="flex items-center gap-3">
+            <span className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-stone-600">
+              <Languages size={13} className="text-stone-400" />
+              {languages.length} {languages.length === 1 ? "language" : "languages"}
+            </span>
+            <Button
+              variant="primary"
+              className="glass-btn-primary rounded-full px-4.5 py-2 text-xs font-medium cursor-pointer"
+              onPress={onAdd}
+            >
+              <Plus size={15} /> Add Language
+            </Button>
+          </div>
         }
       />
 
@@ -198,6 +204,7 @@ export function LanguagesPage() {
           label="Languages"
           rows={languages}
           columns={columns}
+          maxBodyHeight={400}
           empty="No languages yet. Click 'Add Language' to create your first one."
           onEdit={onEdit}
           onDelete={onDeletePrompt}

@@ -166,7 +166,7 @@ export function AdminAddSectionPage() {
 
     const body = new FormData();
     body.append("name", name.trim());
-    body.append("type", section.key);
+    body.append("type", section.custom ? "custom" : section.key);
     body.append("order", String(Number(order) || 0));
     body.append("status", "active");
     body.append("content", JSON.stringify(payloadContent));
@@ -184,6 +184,7 @@ export function AdminAddSectionPage() {
         }
       }
     });
+    console.log(section.custom);
     return body;
   }
 
@@ -192,6 +193,7 @@ export function AdminAddSectionPage() {
     if (!section || !content || taken) return;
     try {
       const body = await saveSection.mutateAsync(buildPayload());
+    
       if (section.custom) rememberItemFields(section.key, section.itemFields);
       else forgetItemFields(section.key);
       toast.success(body?.message || `${name.trim()} saved`);

@@ -38,7 +38,11 @@ export function useAdminMedia(params = {}) {
     queryFn: async () => {
       const response = await newRequest.get("/api/admin/media", { params: query });
       const body = assertOk(response, "Could not load media");
-      return unwrapList(body);
+      const items = unwrapList(body);
+      const data = body?.data;
+      const pagination = data?.pagination && typeof data.pagination === "object" ? data.pagination : null;
+      if (pagination) items.pagination = pagination;
+      return items;
     },
   });
 }

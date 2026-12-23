@@ -210,7 +210,11 @@ export function PagesPage() {
         title="Pages"
         description="Create and update website pages, configure URL slugs, page types, assigned sections, and SEO tags."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <span className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-stone-600">
+              <Layers size={13} className="text-stone-400" />
+              {pages.length} {pages.length === 1 ? "page" : "pages"}
+            </span>
             <Button
               variant="primary"
               className="glass-btn-primary rounded-full px-4.5 py-2 text-xs font-medium cursor-pointer"
@@ -239,6 +243,7 @@ export function PagesPage() {
           label="Pages"
           rows={pages}
           columns={columns}
+          maxBodyHeight={400}
           empty="No pages created yet. Click 'Add Page' to create your first page."
           onEdit={onEdit}
           onDelete={onDeletePrompt}
